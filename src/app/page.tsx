@@ -183,6 +183,7 @@ export default function Home() {
                 className="hero__window"
                 data-visual=""
                 data-fx="grain-gradient"
+                data-fx-no-pause=""
                 data-fx-seed="7"
                 role="img"
                 aria-label="Connect Tech peer discovery and guidance request window"
@@ -316,7 +317,11 @@ export default function Home() {
                   Profiles link teachable skills, server-scored assessment status, and ratings from completed sessions.
                 </p>
                 <div className="panel" data-visual="">
-                  <div className="dg" data-diagram={workflowDiagram}></div>
+                  <div
+                    className="dg"
+                    data-diagram={workflowDiagram}
+                    data-diagram-opts='{"controls":false}'
+                  ></div>
                 </div>
               </article>
             </div>
