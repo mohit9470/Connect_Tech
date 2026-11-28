@@ -1,97 +1,53 @@
-# Connect Tech — Deployment & Production Guide
+# Vercel deployment
 
-This guide provides step-by-step instructions for deploying **Connect Tech** to a cloud environment (e.g. Vercel with Neon PostgreSQL).
+This project uses the Next.js App Router and PostgreSQL through Prisma. The root vercel.json selects Vercel's Next.js framework preset; Vercel can use the repository's npm run build script and its default Next.js output handling.
 
----
+## Before importing the project
 
-## 📋 Prerequisites
+1. Create a persistent PostgreSQL database with your provider.
+2. Keep the database URL available for the schema setup and Vercel environment settings.
+3. Generate an application secret with openssl rand -base64 32.
 
-1. **Node.js Environment**: Node.js `v20.x` or higher.
-2. **Cloud PostgreSQL Database**: A managed PostgreSQL database instance (such as **Neon**, **Supabase**, or **AWS RDS**).
-3. **Hosting Provider Account**: A cloud platform supporting Next.js App Router (such as **Vercel** or **Render**).
+The Prisma schema is PostgreSQL. A local SQLite file is not suitable for the Vercel deployment because function filesystems are not a persistent application database.
 
----
+## Vercel project settings
 
-## 🗄️ Database Provisioning (PostgreSQL)
+1. Import the repository into Vercel and use the repository root as the project root.
+2. Leave the detected framework as **Next.js** and keep the default build and output settings.
+3. Add these environment variables to **Production**, and to Preview/Development only when those deployments have their own database and secrets:
 
-1. Create a PostgreSQL database instance on Neon or Supabase.
-2. Retrieve the pooled connection string (with SSL mode enabled):
-   ```env
-   DATABASE_URL="postgresql://<user>:<password>@<host>/<database>?sslmode=require"
-   ```
-3. Update `prisma/schema.prisma` datasource provider for PostgreSQL if deploying with PostgreSQL:
-   ```prisma
-   datasource db {
-     provider = "postgresql"
-     url      = env("DATABASE_URL")
-   }
-   ```
-4. Run Prisma database migrations to create production tables:
-   ```bash
-   npx prisma db push
-   ```
-5. Seed initial skill catalog and admin account:
-   ```bash
-   npx tsx prisma/seed.ts
-   ```
+   | Variable | Value |
+   | --- | --- |
+   | DATABASE_URL | PostgreSQL connection string from your database provider |
+   | AUTH_SECRET | Random secret generated for this deployment |
 
----
+   If your provider supplies a pooled URL for serverless applications, use its recommended Prisma-compatible connection string. URL-encode special characters in the username or password.
 
-## 🔑 Environment Variables Configuration
+4. Deploy. npm ci runs the postinstall script, which generates Prisma Client from prisma/schema.prisma; npm run build then builds the Next.js application.
 
-Configure the following environment variables in your Vercel or cloud provider project settings:
+NEXTAUTH_SECRET remains accepted for compatibility with older project settings, but new deployments should use AUTH_SECRET. Do not set conflicting values for both variables.
 
-| Variable | Recommended Production Value | Description |
-| :--- | :--- | :--- |
-| `DATABASE_URL` | `postgresql://...` | Connection URL to production PostgreSQL instance |
-| `AUTH_SECRET` | `<32-byte random base64 string>` | Secret key for JWT cookie signature validation |
-| `AUTH_URL` | `https://your-domain.vercel.app` | Canonical production URL |
-| `NODE_ENV` | `production` | Enables production optimizations |
+## Prepare the production database
 
-### Generating a Secure AUTH_SECRET
-Run in terminal:
-```bash
-openssl rand -base64 32
-```
+Before serving the first deployment, apply the current schema to the production database from a trusted machine that has access to that database:
 
----
+    npx prisma db push
 
-## 🚀 Deployment Steps (Vercel)
+Run this command with the production DATABASE_URL in the environment. It is a database setup step, not part of the Vercel build. Review schema changes before applying them to an existing production database.
 
-1. **Push Repository**: Ensure all local changes are committed and pushed to GitHub / GitLab.
-2. **Import Project into Vercel**:
-   - Go to [Vercel Dashboard](https://vercel.com/dashboard) → **Add New** → **Project**.
-   - Select the `Connect_Tech` repository.
-3. **Configure Build Settings**:
-   - **Framework Preset**: Next.js
-   - **Build Command**: `npx prisma generate && next build`
-   - **Output Directory**: `.next`
-4. **Environment Variables**: Add `DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL`, and `NODE_ENV`.
-5. **Deploy**: Click **Deploy**. Vercel will build static assets and deploy dynamic API route handlers.
+Do not run npm run db:seed against a public production database: it creates demonstration accounts with shared development passwords.
 
----
+## Local setup
 
-## 🔍 Post-Deployment Verification Checklist
+Copy .env.example to .env, set a local PostgreSQL URL and a unique AUTH_SECRET, then run:
 
-- [ ] **Database Connection**: Verify Prisma connects cleanly to PostgreSQL.
-- [ ] **Registration & Login**: Test user registration and cookie session persistence.
-- [ ] **Skill Discovery**: Test search and filter functionality on `/discover`.
-- [ ] **Guidance Requests**: Send a test request and verify state machine transitions (`PENDING` → `ACCEPTED` → `COMPLETED`).
-- [ ] **Assessment Quizzes**: Take a quiz and verify server-side score calculation.
-- [ ] **Peer Ratings**: Submit feedback on a completed request and verify profile aggregates.
-- [ ] **Admin Security**: Log in as admin (`admin@connecttech.edu`) and verify access to `/admin`. Attempt to access `/admin` as a normal student account to verify `403 Forbidden` response.
+    npm ci
+    npx prisma db push
+    npm run db:seed
+    npm run dev
 
----
+## Troubleshooting
 
-## 🛠️ Maintenance & Scaling Commands
-
-```bash
-# Apply schema changes to production database
-npx prisma db push
-
-# Open Prisma Studio to inspect production data
-npx prisma studio
-
-# View deployment logs
-vercel logs
-```
+- **Prisma Client is missing:** confirm the install completed successfully; run npx prisma generate and redeploy.
+- **The app cannot connect to PostgreSQL:** check that DATABASE_URL is set for the failing deployment environment, credentials are URL-encoded, and the database allows connections from the deployment.
+- **Authentication does not persist:** confirm AUTH_SECRET is set consistently for the deployment and that the browser accepts secure cookies on the production domain.

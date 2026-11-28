@@ -756,7 +756,7 @@ html:not([data-tone="dark"]) :is(.frame--cta, .frame--lit, .footer--statement) {
 @media (max-width: 1023px) {
   .nav__bar { gap: var(--s-3); }
   .nav:not(.is-open) .nav__actions { display: flex; margin-left: auto; }
-  .nav:not(.is-open) .nav__actions > :not(.btn--primary) { display: none; }
+  .nav:not(.is-open) .nav__actions > :not(.btn--primary):not(.theme-toggle) { display: none; }
   .nav:not(.is-open) .nav__actions + .nav__toggle { margin-left: 0; }
 }
 @media (max-width: 639px) {

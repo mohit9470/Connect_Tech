@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { TasteRuntime } from "@/components/taste/TasteRuntime";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import "./taste-landing.css";
 
 const workflowDiagram = JSON.stringify({
@@ -39,7 +40,7 @@ export default function Home() {
       <link rel="stylesheet" href="/assets/ui/checklist/fragment.css" />
       <link rel="stylesheet" href="/assets/ui/notify/fragment.css" />
       <link rel="stylesheet" href="/assets/diagrams/diagram.css" />
-      <link rel="stylesheet" href="/assets/moments/marquee-row/moment.css" />
+      <link rel="stylesheet" href="/assets/moments/counter-rolls/moment.css" />
       <TasteRuntime />
 
       {/*
@@ -135,6 +136,7 @@ export default function Home() {
             <Link className="btn btn--primary" href="/discover">
               Find a peer mentor
             </Link>
+            <ThemeToggle />
           </div>
           <button
             className="nav__toggle"

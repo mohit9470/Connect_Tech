@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 interface UserSessionState {
   id: string;
@@ -95,6 +96,7 @@ export function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
+          <ThemeToggle />
           {!loading && (user ? (
             <>
               <Link href="/settings" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white py-1.5 pl-1.5 pr-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50">
@@ -116,6 +118,7 @@ export function Navbar() {
           ))}
         </div>
 
+        <ThemeToggle className="lg:hidden" />
         <button
           type="button"
           onClick={() => setMobileMenuOpen((open) => !open)}
