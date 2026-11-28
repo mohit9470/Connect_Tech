@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { UserPlus, User, Mail, Lock, GraduationCap, AlertCircle, ArrowRight } from "lucide-react";
+import { Notice } from "@/components/ui/Notice";
+import { UserPlus, User, Mail, Lock, GraduationCap, ArrowRight } from "lucide-react";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -47,90 +48,96 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+    <div className="site-shell flex flex-col">
       <Navbar />
 
-      <main className="flex-1 flex items-center justify-center p-4 py-12">
-        <div className="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-xl shadow-slate-200/50 p-8 space-y-6">
-          <div className="text-center space-y-2">
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 mb-2">
-              <UserPlus className="h-6 w-6" />
+      <main id="main-content" className="flex flex-1 items-center justify-center p-4 py-12">
+        <div className="w-full max-w-lg space-y-6 rounded-2xl border border-slate-200 bg-white p-8">
+          <div className="space-y-2 text-center">
+            <div className="mb-2 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
+              <UserPlus className="h-6 w-6" aria-hidden="true" />
             </div>
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Create your account</h1>
-            <p className="text-sm text-slate-500">Join Connect Tech peer mentorship platform</p>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Create your account</h1>
+            <p className="text-sm text-slate-600">Join the Connect Tech peer mentorship platform.</p>
           </div>
 
-          {error && (
-            <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl flex items-center gap-2 font-medium">
-              <AlertCircle className="h-4 w-4 shrink-0 text-rose-500" />
-              <span>{error}</span>
-            </div>
-          )}
+          {error && <Notice tone="error" message={error} />}
 
           <form onSubmit={handleRegister} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                Full Name
+              <label htmlFor="register-name" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                Full name
               </label>
               <div className="relative">
-                <User className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                <User className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-500" aria-hidden="true" />
                 <input
+                  id="register-name"
                   type="text"
+                  autoComplete="name"
                   required
                   placeholder="Rahul Sharma"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600/20 text-sm"
+                  className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-4 text-sm"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                Student Email
+              <label htmlFor="register-email" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                Student email
               </label>
               <div className="relative">
-                <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-500" aria-hidden="true" />
                 <input
+                  id="register-email"
                   type="email"
+                  autoComplete="email"
                   required
                   placeholder="student@college.edu"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600/20 text-sm"
+                  className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-4 text-sm"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+              <label htmlFor="register-password" className="mb-1.5 block text-sm font-semibold text-slate-700">
                 Password
               </label>
               <div className="relative">
-                <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-500" aria-hidden="true" />
                 <input
+                  id="register-password"
                   type="password"
+                  autoComplete="new-password"
                   required
                   minLength={6}
-                  placeholder="•••••••• (Min 6 chars)"
+                  aria-describedby="password-hint"
+                  placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600/20 text-sm"
+                  className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-4 text-sm"
                 />
               </div>
+              <p id="password-hint" className="mt-1.5 text-xs text-slate-600">
+                Use at least 6 characters.
+              </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                <label htmlFor="register-branch" className="mb-1.5 block text-sm font-semibold text-slate-700">
                   Branch
                 </label>
                 <div className="relative">
-                  <GraduationCap className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                  <GraduationCap className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-500" aria-hidden="true" />
                   <select
+                    id="register-branch"
                     value={branch}
                     onChange={(e) => setBranch(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600/20 text-sm bg-white"
+                    className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm"
                   >
                     <option value="Computer Science">Computer Science</option>
                     <option value="Information Technology">Information Technology</option>
@@ -142,13 +149,14 @@ export default function RegisterPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                  Year of Study
+                <label htmlFor="register-year" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                  Year of study
                 </label>
                 <select
+                  id="register-year"
                   value={year}
                   onChange={(e) => setYear(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600/20 text-sm bg-white"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm"
                 >
                   <option value="1st Year">1st Year</option>
                   <option value="2nd Year">2nd Year</option>
@@ -159,35 +167,36 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                Bio / Learning Goals
+              <label htmlFor="register-bio" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                Bio and learning goals
               </label>
               <textarea
+                id="register-bio"
                 rows={2}
-                placeholder="Briefly introduce yourself and what skills you want to learn or teach..."
+                placeholder="Briefly introduce yourself and what skills you want to learn or teach…"
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600/20 text-sm resize-none"
+                className="w-full resize-none rounded-xl border border-slate-200 px-4 py-2.5 text-sm"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-md shadow-blue-600/20 transition-all text-sm flex items-center justify-center gap-2"
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
             >
               {loading ? (
-                <span>Creating Account...</span>
+                <span>Creating account…</span>
               ) : (
                 <>
-                  Register & Continue
-                  <ArrowRight className="h-4 w-4" />
+                  Register and continue
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </>
               )}
             </button>
           </form>
 
-          <div className="text-center text-xs text-slate-500">
+          <div className="text-center text-sm text-slate-600">
             Already have an account?{" "}
             <Link href="/login" className="font-semibold text-blue-600 hover:underline">
               Sign in

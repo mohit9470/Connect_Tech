@@ -4,19 +4,20 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
+import { Notice } from "@/components/ui/Notice";
+import { LoadingState } from "@/components/ui/Spinner";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import {
-  User,
   BookOpen,
   Plus,
-  Trash2,
-  CheckCircle2,
-  AlertCircle,
-  GraduationCap,
   Save,
-  Sparkles,
   ToggleLeft,
   ToggleRight,
+  Trash2,
+  User,
 } from "lucide-react";
+
+type ProficiencyLevel = "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
 
 interface SkillCatalogItem {
   id: string;
@@ -29,7 +30,7 @@ interface UserSkillItem {
   id: string;
   userId: string;
   skillId: string;
-  proficiencyLevel: "BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT";
+  proficiencyLevel: ProficiencyLevel;
   canTeach: boolean;
   skill: SkillCatalogItem;
 }
@@ -44,10 +45,13 @@ interface ProfileData {
   profileImage?: string;
 }
 
+function formatProficiency(level: string) {
+  return level.charAt(0) + level.slice(1).toLowerCase();
+}
+
 export default function SettingsPage() {
   const router = useRouter();
 
-  // Profile Form state
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [name, setName] = useState("");
   const [branch, setBranch] = useState("Computer Science");
@@ -57,11 +61,10 @@ export default function SettingsPage() {
   const [profileError, setProfileError] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // Skill Management state
   const [skillsCatalog, setSkillsCatalog] = useState<SkillCatalogItem[]>([]);
   const [userSkills, setUserSkills] = useState<UserSkillItem[]>([]);
   const [selectedSkillId, setSelectedSkillId] = useState("");
-  const [selectedProficiency, setSelectedProficiency] = useState<"BEGINNER" | "INTERMEDIATE" | "ADVANCED" | "EXPERT">("INTERMEDIATE");
+  const [selectedProficiency, setSelectedProficiency] = useState<ProficiencyLevel>("INTERMEDIATE");
   const [canTeach, setCanTeach] = useState(true);
   const [skillError, setSkillError] = useState<string | null>(null);
   const [skillMessage, setSkillMessage] = useState<string | null>(null);
@@ -123,7 +126,7 @@ export default function SettingsPage() {
       if (!res.ok) {
         setProfileError(data.error || "Failed to update profile.");
       } else {
-        setProfileMessage("Profile updated successfully!");
+        setProfileMessage("Profile updated.");
         setProfile(data.profile);
       }
     } catch {
@@ -154,7 +157,7 @@ export default function SettingsPage() {
       if (!res.ok) {
         setSkillError(data.error || "Failed to add skill.");
       } else {
-        setSkillMessage("Skill added to profile!");
+        setSkillMessage("Skill added to your profile.");
         setUserSkills((prev) => [data.userSkill, ...prev]);
       }
     } catch {
@@ -164,7 +167,11 @@ export default function SettingsPage() {
     }
   }
 
-  async function handleToggleCanTeach(userSkillId: string, currentProficiency: string, currentCanTeach: boolean) {
+  async function handleToggleCanTeach(
+    userSkillId: string,
+    currentProficiency: string,
+    currentCanTeach: boolean,
+  ) {
     try {
       const res = await fetch(`/api/profile/skills/${userSkillId}`, {
         method: "PATCH",
@@ -174,14 +181,21 @@ export default function SettingsPage() {
           canTeach: !currentCanTeach,
         }),
       });
-      const data = await res.json();
-      if (res.ok) {
-        setUserSkills((prev) =>
-          prev.map((s) => (s.id === userSkillId ? { ...s, canTeach: !currentCanTeach } : s))
-        );
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setSkillError(data.error || "Failed to update guidance availability.");
+        return;
       }
-    } catch (err) {
-      console.error("Toggle error:", err);
+
+      setSkillError(null);
+      setUserSkills((prev) =>
+        prev.map((skill) =>
+          skill.id === userSkillId ? { ...skill, canTeach: !currentCanTeach } : skill,
+        ),
+      );
+    } catch {
+      setSkillError("Network error updating guidance availability.");
     }
   }
 
@@ -191,22 +205,23 @@ export default function SettingsPage() {
         method: "DELETE",
       });
       if (res.ok) {
-        setUserSkills((prev) => prev.filter((s) => s.id !== userSkillId));
+        setUserSkills((prev) => prev.filter((skill) => skill.id !== userSkillId));
+        setSkillError(null);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setSkillError(data.error || "Failed to remove skill.");
       }
-    } catch (err) {
-      console.error("Delete skill error:", err);
+    } catch {
+      setSkillError("Network error removing skill.");
     }
   }
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
+      <div className="site-shell flex flex-col">
         <Navbar />
-        <main className="flex-1 flex items-center justify-center p-4">
-          <div className="flex items-center gap-3 text-slate-500 font-medium text-sm">
-            <div className="h-5 w-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-            Loading settings & profile...
-          </div>
+        <main id="main-content" className="flex flex-1 items-center justify-center p-4">
+          <LoadingState label="Loading settings and profile…" />
         </main>
         <Footer />
       </div>
@@ -214,79 +229,74 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+    <div className="site-shell flex flex-col">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+      <main id="main-content" className="mx-auto w-full max-w-7xl flex-1 space-y-10 px-4 py-10 sm:px-6 lg:px-8">
         <div className="border-b border-slate-200 pb-6">
-          <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Profile & Skill Settings</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Maintain your student profile identity and manage skills you want to learn or guide others in.
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            Profile and skill settings
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            Maintain your student profile and manage the skills you want to learn or guide others in.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Section 1: Edit Profile Details */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 md:p-8 shadow-sm space-y-6">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+          {/* Profile details */}
+          <section className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 md:p-8">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                <User className="h-5 w-5" />
-              </div>
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-700">
+                <User className="h-5 w-5" aria-hidden="true" />
+              </span>
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Student Profile Details</h2>
-                <p className="text-xs text-slate-500">Public profile details visible to college peers</p>
+                <h2 className="text-lg font-bold text-slate-900">Student profile</h2>
+                <p className="text-sm text-slate-600">Visible to other students on your profile page.</p>
               </div>
             </div>
 
-            {profileMessage && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                <span>{profileMessage}</span>
-              </div>
-            )}
-
-            {profileError && (
-              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 text-rose-600" />
-                <span>{profileError}</span>
-              </div>
-            )}
+            {profileMessage && <Notice tone="success" message={profileMessage} onDismiss={() => setProfileMessage(null)} />}
+            {profileError && <Notice tone="error" message={profileError} onDismiss={() => setProfileError(null)} />}
 
             <form onSubmit={handleSaveProfile} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                  Full Name
+                <label htmlFor="settings-name" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                  Full name
                 </label>
                 <input
+                  id="settings-name"
                   type="text"
+                  autoComplete="name"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                  Student Email (Read-Only)
+                <label htmlFor="settings-email" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                  Student email (read-only)
                 </label>
                 <input
+                  id="settings-email"
                   type="email"
                   value={profile?.email || ""}
-                  disabled
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-400 text-sm cursor-not-allowed"
+                  readOnly
+                  className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-600"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                  <label htmlFor="settings-branch" className="mb-1.5 block text-sm font-semibold text-slate-700">
                     Branch
                   </label>
                   <select
+                    id="settings-branch"
                     value={branch}
                     onChange={(e) => setBranch(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm"
                   >
                     <option value="Computer Science">Computer Science</option>
                     <option value="Information Technology">Information Technology</option>
@@ -297,13 +307,14 @@ export default function SettingsPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                  <label htmlFor="settings-year" className="mb-1.5 block text-sm font-semibold text-slate-700">
                     Year
                   </label>
                   <select
+                    id="settings-year"
                     value={year}
                     onChange={(e) => setYear(e.target.value)}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm"
                   >
                     <option value="1st Year">1st Year</option>
                     <option value="2nd Year">2nd Year</option>
@@ -314,103 +325,105 @@ export default function SettingsPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                  Bio / Learning & Mentoring Interests
+                <label htmlFor="settings-bio" className="mb-1.5 block text-sm font-semibold text-slate-700">
+                  Bio and interests
                 </label>
                 <textarea
+                  id="settings-bio"
                   rows={3}
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
-                  placeholder="Share what skills you excel at and what topics you are looking to learn..."
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                  placeholder="Share what skills you excel at and what topics you are looking to learn…"
+                  className="w-full resize-none rounded-xl border border-slate-200 px-4 py-2.5 text-sm"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-sm transition-all shadow-md shadow-blue-600/20 flex items-center justify-center gap-2"
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
               >
-                <Save className="h-4 w-4" />
-                {savingProfile ? "Saving Profile..." : "Save Profile Changes"}
+                <Save className="h-4 w-4" aria-hidden="true" />
+                {savingProfile ? "Saving profile…" : "Save profile"}
               </button>
             </form>
-          </div>
+          </section>
 
-          {/* Section 2: Skill Management Card */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-6 md:p-8 shadow-sm space-y-6">
+          {/* Skills */}
+          <section className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 md:p-8">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                <BookOpen className="h-5 w-5" />
-              </div>
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-700">
+                <BookOpen className="h-5 w-5" aria-hidden="true" />
+              </span>
               <div>
-                <h2 className="text-lg font-bold text-slate-900">My Skill Management</h2>
-                <p className="text-xs text-slate-500">Add skills, set proficiency, and indicate guidance availability</p>
+                <h2 className="text-lg font-bold text-slate-900">Skill management</h2>
+                <p className="text-sm text-slate-600">Add skills, set proficiency, and indicate guidance availability.</p>
               </div>
             </div>
 
-            {/* Add Skill Form */}
-            <form onSubmit={handleAddSkill} className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-4">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <Plus className="h-3.5 w-3.5 text-blue-600" /> Add New Skill from Catalog
+            <form onSubmit={handleAddSkill} className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                <Plus className="h-4 w-4 text-blue-700" aria-hidden="true" /> Add a skill from the catalog
               </h3>
 
-              {skillError && (
-                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
-                  <span>{skillError}</span>
-                </div>
-              )}
-
-              {skillMessage && (
-                <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                  <span>{skillMessage}</span>
-                </div>
-              )}
+              {skillError && <Notice tone="error" message={skillError} onDismiss={() => setSkillError(null)} />}
+              {skillMessage && <Notice tone="success" message={skillMessage} onDismiss={() => setSkillMessage(null)} />}
 
               <div className="space-y-3">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-500 mb-1">Select Skill</label>
+                  <label htmlFor="settings-skill" className="mb-1 block text-sm font-semibold text-slate-700">
+                    Skill
+                  </label>
                   <select
+                    id="settings-skill"
                     value={selectedSkillId}
                     onChange={(e) => setSelectedSkillId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
                   >
-                    {skillsCatalog.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} ({s.category})
+                    {skillsCatalog.map((skill) => (
+                      <option key={skill.id} value={skill.id}>
+                        {skill.name} ({skill.category})
                       </option>
                     ))}
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">Proficiency Level</label>
+                    <label htmlFor="settings-proficiency" className="mb-1 block text-sm font-semibold text-slate-700">
+                      Proficiency
+                    </label>
                     <select
+                      id="settings-proficiency"
                       value={selectedProficiency}
-                      onChange={(e) => setSelectedProficiency(e.target.value as any)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none"
+                      onChange={(e) => setSelectedProficiency(e.target.value as ProficiencyLevel)}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
                     >
-                      <option value="BEGINNER">BEGINNER</option>
-                      <option value="INTERMEDIATE">INTERMEDIATE</option>
-                      <option value="ADVANCED">ADVANCED</option>
-                      <option value="EXPERT">EXPERT</option>
+                      <option value="BEGINNER">Beginner</option>
+                      <option value="INTERMEDIATE">Intermediate</option>
+                      <option value="ADVANCED">Advanced</option>
+                      <option value="EXPERT">Expert</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-500 mb-1">Can Teach Others?</label>
+                    <span className="mb-1 block text-sm font-semibold text-slate-700">Can guide others?</span>
                     <button
                       type="button"
+                      aria-pressed={canTeach}
                       onClick={() => setCanTeach(!canTeach)}
-                      className={`w-full py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-between transition-colors ${
-                        canTeach ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-slate-100 border-slate-200 text-slate-500"
+                      className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${
+                        canTeach
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                          : "border-slate-200 bg-slate-100 text-slate-700"
                       }`}
                     >
-                      <span>{canTeach ? "Yes (Can Guide)" : "No (Learning)"}</span>
-                      {canTeach ? <ToggleRight className="h-4 w-4 text-emerald-600" /> : <ToggleLeft className="h-4 w-4 text-slate-400" />}
+                      <span>{canTeach ? "Yes, I can guide" : "No, learning only"}</span>
+                      {canTeach ? (
+                        <ToggleRight className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                      ) : (
+                        <ToggleLeft className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                      )}
                     </button>
                   </div>
                 </div>
@@ -418,60 +431,60 @@ export default function SettingsPage() {
                 <button
                   type="submit"
                   disabled={addingSkill}
-                  className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-xs transition-colors shadow-sm"
+                  className="w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
                 >
-                  {addingSkill ? "Adding Skill..." : "Add Skill to Profile"}
+                  {addingSkill ? "Adding skill…" : "Add skill to profile"}
                 </button>
               </div>
             </form>
 
-            {/* List of Added Skills */}
             <div className="space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Current Added Skills ({userSkills.length})
-              </h3>
+              <h3 className="text-sm font-bold text-slate-900">Current skills ({userSkills.length})</h3>
 
               {userSkills.length === 0 ? (
-                <p className="text-xs text-slate-400 italic">No skills added to your profile yet.</p>
+                <p className="text-sm text-slate-600">No skills added to your profile yet.</p>
               ) : (
-                <div className="space-y-2.5">
+                <ul className="divide-y divide-slate-100">
                   {userSkills.map((item) => (
-                    <div
-                      key={item.id}
-                      className="p-3.5 bg-white rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-3"
-                    >
-                      <div>
-                        <div className="font-bold text-sm text-slate-900">{item.skill.name}</div>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded">
-                            {item.proficiencyLevel}
+                    <li key={item.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-bold text-slate-900">{item.skill.name}</div>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          <span className="rounded bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-800">
+                            {formatProficiency(item.proficiencyLevel)}
                           </span>
-                          <span
-                            onClick={() => handleToggleCanTeach(item.id, item.proficiencyLevel, item.canTeach)}
-                            className={`text-[10px] font-semibold px-2 py-0.5 rounded cursor-pointer transition-colors ${
-                              item.canTeach
-                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                : "bg-slate-100 text-slate-500"
-                            }`}
+                          <button
+                            type="button"
+                            aria-pressed={item.canTeach}
+                            aria-label={`${item.canTeach ? "Disable" : "Enable"} guidance for ${item.skill.name}`}
+                            onClick={() =>
+                              handleToggleCanTeach(item.id, item.proficiencyLevel, item.canTeach)
+                            }
+                            className="rounded transition-opacity hover:opacity-80"
                           >
-                            {item.canTeach ? "Can Guide ✓" : "Learner Only"}
-                          </span>
+                            <StatusBadge
+                              status={item.canTeach ? "TEACH" : "LEARNER"}
+                              label={item.canTeach ? "Can guide" : "Learning only"}
+                              className="px-2 py-0.5"
+                            />
+                          </button>
                         </div>
                       </div>
 
                       <button
+                        type="button"
                         onClick={() => handleDeleteSkill(item.id)}
-                        className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                        title="Remove Skill"
+                        aria-label={`Remove ${item.skill.name}`}
+                        className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-700"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
             </div>
-          </div>
+          </section>
         </div>
       </main>
 

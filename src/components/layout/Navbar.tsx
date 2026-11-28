@@ -4,18 +4,18 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Users,
-  Search,
+  ArrowUpRight,
   BookOpen,
-  Shield,
-  User,
-  ArrowRight,
+  LayoutDashboard,
   LogOut,
   Menu,
-  X,
-  LayoutDashboard,
+  Search,
   Settings,
+  Shield,
+  Users,
+  X,
 } from "lucide-react";
+import { Avatar } from "@/components/ui/Avatar";
 
 interface UserSessionState {
   id: string;
@@ -37,17 +37,10 @@ export function Navbar() {
         const res = await fetch("/api/auth/me");
         if (res.ok) {
           const data = await res.json();
-          if (data.authenticated && data.user) {
-            setUser({
-              id: data.user.id,
-              name: data.user.name,
-              email: data.user.email,
-              role: data.user.role,
-            });
-          }
+          if (data.authenticated && data.user) setUser(data.user);
         }
       } catch {
-        // Guest user
+        // Guests can use public discovery and assessments.
       } finally {
         setLoading(false);
       }
@@ -62,263 +55,95 @@ export function Navbar() {
     router.refresh();
   }
 
-  const isActive = (path: string) => pathname === path;
+  const links = [
+    ...(user ? [{ href: "/dashboard", label: "Overview", icon: LayoutDashboard }] : []),
+    { href: "/discover", label: "Find a peer", icon: Search },
+    ...(user ? [{ href: "/requests", label: "Requests", icon: Users }] : []),
+    { href: "/assessments", label: "Assessments", icon: BookOpen },
+    ...(user?.role === "ADMIN" ? [{ href: "/admin", label: "Admin", icon: Shield }] : []),
+  ];
+
+  function navLink(href: string, label: string, Icon: typeof Search, mobile = false) {
+    const active = pathname === href || pathname.startsWith(`${href}/`);
+    return (
+      <Link
+        key={href}
+        href={href}
+        onClick={() => setMobileMenuOpen(false)}
+        aria-current={active ? "page" : undefined}
+        className={`${mobile ? "w-full justify-start px-4 py-3" : "px-3 py-2"} inline-flex items-center gap-2 rounded-xl text-sm font-semibold transition-colors ${active ? "border border-blue-200/70 bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"}`}
+      >
+        <Icon className={`h-4 w-4 ${active ? "text-blue-600" : "text-slate-500"}`} aria-hidden="true" />
+        {label}
+      </Link>
+    );
+  }
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Brand Logo */}
-        <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white font-extrabold text-lg shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform">
-            CT
-          </div>
-          <div>
-            <span className="text-xl font-bold tracking-tight text-slate-900">
-              Connect<span className="text-blue-600">Tech</span>
-            </span>
-            <span className="hidden sm:inline-block text-[10px] font-semibold uppercase tracking-wider text-slate-400 ml-2 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
-              Peer Mentorship
-            </span>
-          </div>
+    <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <Link href="/" className="group inline-flex shrink-0 items-center gap-2.5" aria-label="Connect Tech home">
+          <svg className="h-6 w-6 text-slate-900" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M5 17a7 7 0 0 1 14 0" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+            <circle cx="12" cy="17" r="2" fill="var(--color-brand)" />
+          </svg>
+          <span className="text-base font-semibold tracking-[-0.035em] text-slate-900">Connect Tech</span>
         </Link>
 
-        {/* Desktop Navigation Links */}
-        <nav className="hidden md:flex items-center gap-1">
-          {user && (
-            <Link
-              href="/dashboard"
-              className={`flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all ${
-                isActive("/dashboard")
-                  ? "bg-blue-50 text-blue-600 font-bold"
-                  : "text-slate-600 hover:text-blue-600 hover:bg-slate-50"
-              }`}
-            >
-              <LayoutDashboard className="h-4 w-4 text-slate-400" />
-              Dashboard
-            </Link>
-          )}
-
-          <Link
-            href="/discover"
-            className={`flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all ${
-              isActive("/discover")
-                ? "bg-blue-50 text-blue-600 font-bold"
-                : "text-slate-600 hover:text-blue-600 hover:bg-slate-50"
-            }`}
-          >
-            <Search className="h-4 w-4 text-slate-400" />
-            Discover Peers
-          </Link>
-
-          {user && (
-            <Link
-              href="/requests"
-              className={`flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all ${
-                isActive("/requests")
-                  ? "bg-blue-50 text-blue-600 font-bold"
-                  : "text-slate-600 hover:text-blue-600 hover:bg-slate-50"
-              }`}
-            >
-              <Users className="h-4 w-4 text-slate-400" />
-              Guidance Requests
-            </Link>
-          )}
-
-          <Link
-            href="/assessments"
-            className={`flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all ${
-              isActive("/assessments")
-                ? "bg-blue-50 text-blue-600 font-bold"
-                : "text-slate-600 hover:text-blue-600 hover:bg-slate-50"
-            }`}
-          >
-            <BookOpen className="h-4 w-4 text-slate-400" />
-            Skill Assessments
-          </Link>
-
-          {user?.role === "ADMIN" && (
-            <Link
-              href="/admin"
-              className={`flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl transition-all ${
-                pathname.startsWith("/admin")
-                  ? "bg-purple-50 text-purple-700 font-bold"
-                  : "text-slate-600 hover:text-purple-600 hover:bg-purple-50"
-              }`}
-            >
-              <Shield className="h-4 w-4 text-purple-600" />
-              Admin
-            </Link>
-          )}
+        <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
+          {links.map(({ href, label, icon }) => navLink(href, label, icon))}
         </nav>
 
-        {/* Right CTA / User Controls (Desktop) */}
-        <div className="hidden md:flex items-center gap-3">
-          {!loading && (
+        <div className="hidden items-center gap-2 lg:flex">
+          {!loading && (user ? (
             <>
-              {user ? (
-                <div className="flex items-center gap-2">
-                  <Link
-                    href="/settings"
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors"
-                  >
-                    <div className="h-6 w-6 rounded-lg bg-blue-600 text-white font-bold text-[10px] flex items-center justify-center">
-                      {user.name.charAt(0).toUpperCase()}
-                    </div>
-                    <span>{user.name.split(" ")[0]}</span>
-                    <Settings className="h-3.5 w-3.5 text-slate-400" />
-                  </Link>
-
-                  <button
-                    onClick={handleLogout}
-                    title="Sign Out"
-                    className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
-                  >
-                    <LogOut className="h-4 w-4" />
-                  </button>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <Link
-                    href="/login"
-                    className="px-4 py-2 text-xs font-semibold text-slate-700 hover:text-blue-600 transition-colors"
-                  >
-                    Log in
-                  </Link>
-                  <Link
-                    href="/register"
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm shadow-blue-600/20 transition-all"
-                  >
-                    Get Started
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </div>
-              )}
+              <Link href="/settings" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white py-1.5 pl-1.5 pr-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50">
+                <Avatar name={user.name} size="sm" />
+                <span className="max-w-28 truncate">{user.name.split(" ")[0]}</span>
+                <Settings className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+              </Link>
+              <button onClick={handleLogout} title="Sign out" aria-label="Sign out" className="grid h-10 w-10 place-items-center rounded-xl text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-700">
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+              </button>
             </>
-          )}
+          ) : (
+            <>
+              <Link href="/login" className="rounded-full px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100">Log in</Link>
+              <Link href="/register" className="inline-flex items-center gap-2 rounded-full bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700">
+                Join the exchange <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </>
+          ))}
         </div>
 
-        {/* Mobile Hamburger Button */}
-        <div className="flex md:hidden items-center gap-2">
-          <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition-colors"
-            aria-label="Toggle Menu"
-          >
-            {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((open) => !open)}
+          aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="mobile-navigation"
+          className="grid h-11 w-11 place-items-center rounded-xl border border-slate-200 text-slate-700 transition-colors hover:bg-slate-50 lg:hidden"
+        >
+          {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </button>
       </div>
 
-      {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-b border-slate-200 bg-white px-4 pt-2 pb-6 space-y-3 animate-in slide-in-from-top-2 duration-200">
-          <nav className="flex flex-col space-y-1">
-            {user && (
-              <Link
-                href="/dashboard"
-                onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-semibold ${
-                  isActive("/dashboard") ? "bg-blue-50 text-blue-600 font-bold" : "text-slate-700 hover:bg-slate-50"
-                }`}
-              >
-                <LayoutDashboard className="h-4 w-4 text-slate-400" />
-                Dashboard
-              </Link>
-            )}
-
-            <Link
-              href="/discover"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-semibold ${
-                isActive("/discover") ? "bg-blue-50 text-blue-600 font-bold" : "text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              <Search className="h-4 w-4 text-slate-400" />
-              Discover Peers
-            </Link>
-
-            {user && (
-              <Link
-                href="/requests"
-                onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-semibold ${
-                  isActive("/requests") ? "bg-blue-50 text-blue-600 font-bold" : "text-slate-700 hover:bg-slate-50"
-                }`}
-              >
-                <Users className="h-4 w-4 text-slate-400" />
-                Guidance Requests
-              </Link>
-            )}
-
-            <Link
-              href="/assessments"
-              onClick={() => setMobileMenuOpen(false)}
-              className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-semibold ${
-                isActive("/assessments") ? "bg-blue-50 text-blue-600 font-bold" : "text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              <BookOpen className="h-4 w-4 text-slate-400" />
-              Skill Assessments
-            </Link>
-
-            {user?.role === "ADMIN" && (
-              <Link
-                href="/admin"
-                onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-semibold ${
-                  pathname.startsWith("/admin") ? "bg-purple-50 text-purple-700 font-bold" : "text-slate-700 hover:bg-slate-50"
-                }`}
-              >
-                <Shield className="h-4 w-4 text-purple-600" />
-                Admin Panel
-              </Link>
-            )}
-
-            {user && (
-              <Link
-                href="/settings"
-                onClick={() => setMobileMenuOpen(false)}
-                className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-semibold ${
-                  isActive("/settings") ? "bg-blue-50 text-blue-600 font-bold" : "text-slate-700 hover:bg-slate-50"
-                }`}
-              >
-                <Settings className="h-4 w-4 text-slate-400" />
-                Profile Settings
-              </Link>
-            )}
-          </nav>
-
-          <div className="pt-3 border-t border-slate-100 flex flex-col gap-2">
-            {user ? (
-              <button
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  handleLogout();
-                }}
-                className="w-full py-2.5 px-4 bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-600 font-semibold rounded-xl text-xs flex items-center justify-center gap-2 transition-colors"
-              >
-                <LogOut className="h-4 w-4" />
-                Sign Out ({user.name})
-              </button>
+        <div id="mobile-navigation" className="border-t border-slate-200 bg-white px-4 py-4 shadow-lg shadow-slate-900/5 lg:hidden">
+          <nav aria-label="Mobile navigation" className="mx-auto flex max-w-7xl flex-col gap-1">
+            {links.map(({ href, label, icon }) => navLink(href, label, icon, true))}
+            {!loading && (user ? (
+              <>
+                {navLink("/settings", "Profile settings", Settings, true)}
+                <button onClick={handleLogout} className="inline-flex w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50"><LogOut className="h-4 w-4" />Sign out</button>
+              </>
             ) : (
-              <div className="grid grid-cols-2 gap-2">
-                <Link
-                  href="/login"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="py-2.5 text-center text-xs font-semibold text-slate-700 bg-slate-100 rounded-xl"
-                >
-                  Log in
-                </Link>
-                <Link
-                  href="/register"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="py-2.5 text-center text-xs font-semibold text-white bg-blue-600 rounded-xl"
-                >
-                  Get Started
-                </Link>
+              <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
+                <Link href="/login" className="rounded-full border border-slate-200 px-4 py-3 text-center text-sm font-semibold text-slate-700">Log in</Link>
+                <Link href="/register" className="rounded-full bg-blue-600 px-4 py-3 text-center text-sm font-semibold text-white">Join</Link>
               </div>
-            )}
-          </div>
+            ))}
+          </nav>
         </div>
       )}
     </header>
