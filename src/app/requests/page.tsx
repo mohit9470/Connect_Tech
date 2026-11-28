@@ -6,20 +6,20 @@ import Link from "next/link";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { RatingModal } from "@/components/ratings/RatingModal";
+import { Avatar } from "@/components/ui/Avatar";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Notice } from "@/components/ui/Notice";
+import { LoadingState } from "@/components/ui/Spinner";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import {
-  Users,
-  Clock,
-  CheckCircle2,
-  XCircle,
-  MessageSquare,
-  AlertCircle,
   ArrowRight,
   BookOpen,
-  Filter,
   Check,
-  X,
-  Sparkles,
+  CheckCircle2,
+  Clock,
+  MessageSquare,
   Star,
+  X,
 } from "lucide-react";
 
 interface RequestUser {
@@ -50,6 +50,14 @@ interface GuidanceRequestData {
   hasRated?: boolean;
 }
 
+const statusFilters = [
+  { value: "ALL", label: "All" },
+  { value: "PENDING", label: "Pending" },
+  { value: "ACCEPTED", label: "Accepted" },
+  { value: "REJECTED", label: "Rejected" },
+  { value: "COMPLETED", label: "Completed" },
+] as const;
+
 export default function RequestsPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"received" | "sent">("received");
@@ -59,11 +67,9 @@ export default function RequestsPage() {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  // Rating Modal State
   const [ratingTarget, setRatingTarget] = useState<GuidanceRequestData | null>(null);
 
   const fetchRequests = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await fetch(`/api/requests?type=${activeTab}`);
       if (!res.ok) {
@@ -84,8 +90,17 @@ export default function RequestsPage() {
   }, [activeTab, router]);
 
   useEffect(() => {
-    fetchRequests();
+    async function loadRequests() {
+      await fetchRequests();
+    }
+    loadRequests();
   }, [fetchRequests]);
+
+  function handleTabChange(tab: "received" | "sent") {
+    if (tab === activeTab) return;
+    setLoading(true);
+    setActiveTab(tab);
+  }
 
   async function handleStatusUpdate(requestId: string, newStatus: "ACCEPTED" | "REJECTED" | "COMPLETED") {
     setActionLoading(requestId);
@@ -103,7 +118,7 @@ export default function RequestsPage() {
       if (!res.ok) {
         setNotification({ type: "error", message: data.error || "Failed to update request status." });
       } else {
-        setNotification({ type: "success", message: data.message || `Request updated to ${newStatus}.` });
+        setNotification({ type: "success", message: data.message || `Request updated to ${newStatus.toLowerCase()}.` });
         fetchRequests();
       }
     } catch {
@@ -113,173 +128,148 @@ export default function RequestsPage() {
     }
   }
 
-  // Filter requests by status
-  const filteredRequests = requests.filter((r) => {
+  const filteredRequests = requests.filter((request) => {
     if (statusFilter === "ALL") return true;
-    return r.status === statusFilter;
+    return request.status === statusFilter;
   });
 
-  // Calculate quick count metrics
-  const pendingCount = requests.filter((r) => r.status === "PENDING").length;
-  const acceptedCount = requests.filter((r) => r.status === "ACCEPTED").length;
-  const completedCount = requests.filter((r) => r.status === "COMPLETED").length;
+  const pendingCount = requests.filter((request) => request.status === "PENDING").length;
+  const acceptedCount = requests.filter((request) => request.status === "ACCEPTED").length;
+  const completedCount = requests.filter((request) => request.status === "COMPLETED").length;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+    <div className="site-shell flex flex-col">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-        {/* Page Title & Status Badge */}
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-200 pb-6">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Guidance Request System</h1>
-            <p className="text-sm text-slate-500 mt-1">
-              Manage incoming peer mentorship requests and track your outgoing guidance requests.
+      <main id="main-content" className="mx-auto w-full max-w-7xl flex-1 space-y-8 px-4 py-10 sm:px-6 lg:px-8">
+        <div className="border-b border-slate-200 pb-6">
+          <div className="max-w-2xl">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+              Your guidance requests
+            </h1>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              Keep track of the help you&rsquo;ve asked for and the students you&rsquo;re guiding.
             </p>
           </div>
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-indigo-50 text-indigo-700 rounded-full text-xs font-semibold border border-indigo-100">
-            <Sparkles className="h-3.5 w-3.5 text-indigo-600" /> State Machine: PENDING &rarr; ACCEPTED &rarr; COMPLETED
-          </div>
         </div>
 
-        {/* Global Notification Banner */}
         {notification && (
-          <div
-            className={`p-4 rounded-2xl border text-xs font-medium flex items-center justify-between gap-3 animate-in fade-in ${
-              notification.type === "success"
-                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                : "bg-rose-50 border-rose-200 text-rose-800"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              {notification.type === "success" ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-              ) : (
-                <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
-              )}
-              <span>{notification.message}</span>
-            </div>
-            <button
-              onClick={() => setNotification(null)}
-              className="text-slate-400 hover:text-slate-600 font-bold"
-            >
-              ✕
-            </button>
-          </div>
+          <Notice
+            tone={notification.type}
+            message={notification.message}
+            onDismiss={() => setNotification(null)}
+          />
         )}
 
-        {/* Overview Stat Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-          <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+        {/* Overview metrics */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5">
             <div className="space-y-1">
-              <span className="text-xs font-semibold text-amber-600 uppercase tracking-wider block">Pending Requests</span>
-              <p className="text-2xl font-extrabold text-slate-900">{pendingCount}</p>
+              <span className="block text-xs font-semibold text-slate-600">Pending requests</span>
+              <p className="text-2xl font-extrabold tabular-nums text-slate-900">{pendingCount}</p>
             </div>
-            <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <Clock className="h-5 w-5" />
-            </div>
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-amber-50 text-amber-700">
+              <Clock className="h-5 w-5" aria-hidden="true" />
+            </span>
           </div>
 
-          <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+          <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5">
             <div className="space-y-1">
-              <span className="text-xs font-semibold text-emerald-600 uppercase tracking-wider block">Active Sessions</span>
-              <p className="text-2xl font-extrabold text-slate-900">{acceptedCount}</p>
+              <span className="block text-xs font-semibold text-slate-600">Active sessions</span>
+              <p className="text-2xl font-extrabold tabular-nums text-slate-900">{acceptedCount}</p>
             </div>
-            <div className="h-10 w-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
+              <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+            </span>
           </div>
 
-          <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+          <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5">
             <div className="space-y-1">
-              <span className="text-xs font-semibold text-blue-600 uppercase tracking-wider block">Completed Sessions</span>
-              <p className="text-2xl font-extrabold text-slate-900">{completedCount}</p>
+              <span className="block text-xs font-semibold text-slate-600">Completed sessions</span>
+              <p className="text-2xl font-extrabold tabular-nums text-slate-900">{completedCount}</p>
             </div>
-            <div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              <BookOpen className="h-5 w-5" />
-            </div>
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-700">
+              <BookOpen className="h-5 w-5" aria-hidden="true" />
+            </span>
           </div>
         </div>
 
-        {/* Tab & Filter Bar */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
-          {/* Main Tabs */}
-          <div className="flex items-center p-1 bg-slate-100 rounded-xl w-full md:w-auto">
+        {/* Tabs and filters */}
+        <div className="flex flex-col items-stretch justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 md:flex-row md:items-center">
+          <div className="flex w-full items-center rounded-xl bg-slate-100 p-1 md:w-auto" role="group" aria-label="Request direction">
             <button
-              onClick={() => setActiveTab("received")}
-              className={`flex-1 md:flex-none px-5 py-2 rounded-lg text-xs font-bold transition-all ${
+              type="button"
+              aria-pressed={activeTab === "received"}
+              onClick={() => handleTabChange("received")}
+              className={`flex-1 rounded-lg px-5 py-2 text-xs font-bold transition-colors md:flex-none ${
                 activeTab === "received"
                   ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-500 hover:text-slate-900"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              Received Requests (Inbound)
+              Received
             </button>
             <button
-              onClick={() => setActiveTab("sent")}
-              className={`flex-1 md:flex-none px-5 py-2 rounded-lg text-xs font-bold transition-all ${
+              type="button"
+              aria-pressed={activeTab === "sent"}
+              onClick={() => handleTabChange("sent")}
+              className={`flex-1 rounded-lg px-5 py-2 text-xs font-bold transition-colors md:flex-none ${
                 activeTab === "sent"
                   ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-500 hover:text-slate-900"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              Sent Requests (Outbound)
+              Sent
             </button>
           </div>
 
-          {/* Status Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto w-full md:w-auto text-xs">
-            {["ALL", "PENDING", "ACCEPTED", "REJECTED", "COMPLETED"].map((st) => (
+          <div className="flex w-full items-center gap-1.5 overflow-x-auto text-xs md:w-auto" role="group" aria-label="Filter by status">
+            {statusFilters.map((filter) => (
               <button
-                key={st}
-                onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 rounded-lg font-semibold transition-colors ${
-                  statusFilter === st
-                    ? "bg-slate-900 text-white"
-                    : "bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200"
+                key={filter.value}
+                type="button"
+                aria-pressed={statusFilter === filter.value}
+                onClick={() => setStatusFilter(filter.value)}
+                className={`rounded-lg px-3 py-1.5 font-semibold transition-colors ${
+                  statusFilter === filter.value
+                    ? "bg-blue-600 text-white"
+                    : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                 }`}
               >
-                {st}
+                {filter.label}
               </button>
             ))}
           </div>
         </div>
 
-        {/* Requests List Grid */}
         {loading ? (
-          <div className="py-20 text-center space-y-3">
-            <div className="h-6 w-6 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs text-slate-500">Loading guidance requests...</p>
-          </div>
+          <LoadingState label="Loading guidance requests…" />
         ) : filteredRequests.length === 0 ? (
-          /* Empty State */
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center space-y-4">
-            <div className="h-12 w-12 mx-auto rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-              <MessageSquare className="h-6 w-6" />
-            </div>
-            <h3 className="text-lg font-bold text-slate-900">
-              No {statusFilter !== "ALL" ? statusFilter.toLowerCase() : ""} {activeTab} guidance requests
-            </h3>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              {activeTab === "sent"
-                ? "You haven't sent any guidance requests yet. Explore peer mentors in Skill Discovery to start learning!"
-                : "You have no incoming guidance requests at the moment."}
-            </p>
-            {activeTab === "sent" && (
-              <Link
-                href="/discover"
-                className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold shadow-sm hover:bg-blue-700 transition-colors"
-              >
-                Discover Peer Mentors
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            )}
-          </div>
+          <EmptyState
+            icon={MessageSquare}
+            title={`No ${statusFilter !== "ALL" ? `${statusFilter.toLowerCase()} ` : ""}${activeTab} guidance requests`}
+            description={
+              activeTab === "sent"
+                ? "You haven't sent any guidance requests yet. Explore peer mentors in Skill Discovery to start learning."
+                : "You have no incoming guidance requests at the moment."
+            }
+            action={
+              activeTab === "sent" ? (
+                <Link
+                  href="/discover"
+                  className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+                >
+                  Discover peer mentors
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              ) : undefined
+            }
+          />
         ) : (
           <div className="space-y-4">
-            {filteredRequests.map((req) => {
-              const otherUser = activeTab === "received" ? req.sender : req.receiver;
-              const formattedDate = new Date(req.createdAt).toLocaleDateString(undefined, {
+            {filteredRequests.map((request) => {
+              const otherUser = activeTab === "received" ? request.sender : request.receiver;
+              const formattedDate = new Date(request.createdAt).toLocaleDateString(undefined, {
                 year: "numeric",
                 month: "short",
                 day: "numeric",
@@ -288,133 +278,102 @@ export default function RequestsPage() {
               });
 
               return (
-                <div
-                  key={req.id}
-                  className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm hover:border-slate-300 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-6"
+                <article
+                  key={request.id}
+                  className="flex flex-col items-start justify-between gap-6 rounded-2xl border border-slate-200 bg-white p-6 transition-colors hover:border-slate-300 md:flex-row md:items-center"
                 >
-                  <div className="space-y-3 flex-1 min-w-0">
-                    <div className="flex items-center gap-3 flex-wrap">
-                      {/* Avatar & User Name */}
-                      <div className="flex items-center gap-2">
-                        <div className="h-8 w-8 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                          {otherUser.name.charAt(0).toUpperCase()}
-                        </div>
+                  <div className="min-w-0 flex-1 space-y-3">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <div className="flex items-center gap-2.5">
+                        <Avatar name={otherUser.name} size="sm" />
                         <div>
-                          <span className="text-xs font-bold text-slate-400 block">
-                            {activeTab === "received" ? "From Learner:" : "To Mentor:"}
+                          <span className="block text-xs font-semibold text-slate-600">
+                            {activeTab === "received" ? "From learner" : "To mentor"}
                           </span>
-                          <span className="text-sm font-bold text-slate-900">{otherUser.name}</span>
+                          <span className="block text-sm font-bold text-slate-900">{otherUser.name}</span>
                         </div>
                       </div>
 
-                      <span>•</span>
+                      <span className="text-slate-400" aria-hidden="true">·</span>
 
-                      {/* Skill Tag */}
-                      <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-md border border-blue-100 flex items-center gap-1">
-                        <BookOpen className="h-3 w-3" />
-                        {req.skill.name} ({req.skill.category})
+                      <span className="flex items-center gap-1 rounded-md border border-blue-100 bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-800">
+                        <BookOpen className="h-3 w-3" aria-hidden="true" />
+                        {request.skill.name} ({request.skill.category})
                       </span>
 
-                      <span>•</span>
+                      <span className="text-slate-400" aria-hidden="true">·</span>
 
-                      {/* Created Date */}
-                      <span className="text-[11px] text-slate-400 font-medium">{formattedDate}</span>
+                      <span className="text-xs font-medium text-slate-600">{formattedDate}</span>
                     </div>
 
-                    {/* Message Bubble */}
-                    <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-700 leading-relaxed font-normal">
-                      &quot;{req.message}&quot;
-                    </div>
+                    <p className="rounded-xl border border-slate-100 bg-slate-50 p-3.5 text-sm leading-6 text-slate-700">
+                      &quot;{request.message}&quot;
+                    </p>
                   </div>
 
-                  {/* Actions & Status Badge Footer */}
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0 w-full md:w-auto">
-                    {/* Status Badge */}
-                    <div className="text-center md:text-right">
-                      {req.status === "PENDING" && (
-                        <span className="inline-flex items-center gap-1 px-3 py-1 bg-amber-50 text-amber-700 border border-amber-200 text-xs font-bold rounded-lg">
-                          <Clock className="h-3.5 w-3.5" /> PENDING
-                        </span>
-                      )}
-                      {req.status === "ACCEPTED" && (
-                        <span className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-lg">
-                          <CheckCircle2 className="h-3.5 w-3.5" /> ACCEPTED
-                        </span>
-                      )}
-                      {req.status === "REJECTED" && (
-                        <span className="inline-flex items-center gap-1 px-3 py-1 bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold rounded-lg">
-                          <XCircle className="h-3.5 w-3.5" /> REJECTED
-                        </span>
-                      )}
-                      {req.status === "COMPLETED" && (
-                        <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold rounded-lg">
-                          <BookOpen className="h-3.5 w-3.5" /> COMPLETED
-                        </span>
-                      )}
-                    </div>
+                  <div className="flex w-full shrink-0 flex-col items-stretch gap-3 sm:flex-row sm:items-center md:w-auto">
+                    <StatusBadge status={request.status} className="justify-center" />
 
-                    {/* Action Buttons based on Rules */}
-                    {/* Rule 7: Only Receiver can ACCEPT or REJECT a PENDING request */}
-                    {activeTab === "received" && req.status === "PENDING" && (
+                    {activeTab === "received" && request.status === "PENDING" && (
                       <div className="flex items-center gap-2">
                         <button
-                          onClick={() => handleStatusUpdate(req.id, "ACCEPTED")}
-                          disabled={actionLoading === req.id}
-                          className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition-colors shadow-sm flex items-center gap-1"
+                          type="button"
+                          onClick={() => handleStatusUpdate(request.id, "ACCEPTED")}
+                          disabled={actionLoading === request.id}
+                          className="flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
                         >
-                          <Check className="h-3.5 w-3.5" />
+                          <Check className="h-3.5 w-3.5" aria-hidden="true" />
                           Accept
                         </button>
                         <button
-                          onClick={() => handleStatusUpdate(req.id, "REJECTED")}
-                          disabled={actionLoading === req.id}
-                          className="px-3.5 py-2 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 text-xs font-semibold rounded-xl border border-slate-200 transition-colors flex items-center gap-1"
+                          type="button"
+                          onClick={() => handleStatusUpdate(request.id, "REJECTED")}
+                          disabled={actionLoading === request.id}
+                          className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60"
                         >
-                          <X className="h-3.5 w-3.5" />
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
                           Reject
                         </button>
                       </div>
                     )}
 
-                    {/* Rule 8: Participant can mark ACCEPTED request as COMPLETED */}
-                    {req.status === "ACCEPTED" && (
+                    {request.status === "ACCEPTED" && (
                       <button
-                        onClick={() => handleStatusUpdate(req.id, "COMPLETED")}
-                        disabled={actionLoading === req.id}
-                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition-colors shadow-sm flex items-center gap-1.5"
+                        type="button"
+                        onClick={() => handleStatusUpdate(request.id, "COMPLETED")}
+                        disabled={actionLoading === request.id}
+                        className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Mark as Completed
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Mark as completed
                       </button>
                     )}
 
-                    {/* STEP 8: RATING ELIGIBILITY ACTION FOR COMPLETED REQUESTS */}
-                    {req.status === "COMPLETED" && (
-                      <div>
-                        {req.hasRated ? (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl">
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Feedback Submitted
-                          </span>
-                        ) : (
-                          <button
-                            onClick={() => setRatingTarget(req)}
-                            className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-xl transition-colors shadow-sm flex items-center gap-1.5"
-                          >
-                            <Star className="h-3.5 w-3.5 fill-amber-200" />
-                            Leave Feedback
-                          </button>
-                        )}
-                      </div>
-                    )}
+                    {request.status === "COMPLETED" &&
+                      (request.hasRated ? (
+                        <StatusBadge
+                          status="ACCEPTED"
+                          label="Feedback submitted"
+                          className="justify-center"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setRatingTarget(request)}
+                          className="flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700"
+                        >
+                          <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                          Leave feedback
+                        </button>
+                      ))}
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
         )}
       </main>
 
-      {/* Rating Modal Integration */}
       {ratingTarget && (
         <RatingModal
           guidanceRequestId={ratingTarget.id}

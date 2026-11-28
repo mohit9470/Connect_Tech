@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const geist = Geist({
+  variable: "--font-geist",
   subsets: ["latin"],
 });
 
@@ -13,17 +13,30 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Connect Tech — Peer-to-Peer Student Skill Sharing & Guidance Platform",
-  description: "Empowering students to connect, share technical skills, request guidance, take verified skill assessments, and build trusted peer ratings.",
+  title: "Connect Tech: peer skill exchange for college students",
+  description:
+    "Find a student who can teach the skill you need, send a topic request, take verified assessments, and leave session feedback.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      data-type="software"
+      data-radius="soft"
+      data-ground="sage"
+      data-buttons="pill"
+      data-motion=""
+      className={`${geist.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#F8FAFC] text-[#0F172A]">{children}</body>
+      <head>
+        <meta name="site-kind" content="software" />
+        <meta name="page-type" content="software" />
+        <meta name="theme-color" content="#ffffff" />
+      </head>
+      <body className="flex min-h-full flex-col bg-canvas text-ink">
+        {children}
+      </body>
     </html>
   );
 }
