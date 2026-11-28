@@ -34,7 +34,7 @@ export async function PATCH(
       { message: `Report status updated to ${result.data.status}.`, report: updatedReport },
       { status: 200 }
     );
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof ReportServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }

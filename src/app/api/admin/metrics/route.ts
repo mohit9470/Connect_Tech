@@ -11,7 +11,7 @@ export async function GET() {
 
     const metrics = await adminService.getDashboardMetrics(session.role);
     return NextResponse.json({ metrics }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof AdminServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }

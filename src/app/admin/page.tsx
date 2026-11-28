@@ -2,19 +2,19 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { LoadingState } from "@/components/ui/Spinner";
 import {
-  Users,
-  UserCheck,
-  UserX,
-  BookOpen,
-  MessageSquare,
-  Clock,
-  CheckSquare,
-  Award,
-  Flag,
   AlertTriangle,
   ArrowRight,
+  BookOpen,
+  Clock,
+  Flag,
+  MessageSquare,
   ShieldCheck,
+  UserCheck,
+  UserX,
+  Users,
 } from "lucide-react";
 
 interface AdminMetrics {
@@ -32,7 +32,7 @@ interface AdminMetrics {
 
 export default function AdminDashboardPage() {
   const [metrics, setMetrics] = useState<AdminMetrics | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,154 +55,153 @@ export default function AdminDashboardPage() {
   }, []);
 
   if (loading) {
-    return (
-      <div className="py-20 text-center space-y-3">
-        <div className="h-6 w-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
-        <p className="text-xs text-slate-500 font-medium">Loading platform metrics...</p>
-      </div>
-    );
+    return <LoadingState label="Loading platform metrics…" />;
   }
 
   if (error || !metrics) {
     return (
-      <div className="p-8 rounded-2xl bg-rose-50 border border-rose-200 text-center space-y-3">
-        <AlertTriangle className="h-8 w-8 text-rose-600 mx-auto" />
-        <h2 className="text-lg font-bold text-rose-900">Failed to Load Admin Dashboard</h2>
-        <p className="text-xs text-rose-700">{error || "Unauthorized or server error."}</p>
-      </div>
+      <EmptyState
+        icon={AlertTriangle}
+        title="Could not load the admin dashboard"
+        description={error || "Unauthorized or server error."}
+        action={
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+          >
+            Try again
+          </button>
+        }
+      />
     );
   }
 
   return (
     <div className="space-y-8">
-      {/* Title & Welcome */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-200 pb-6">
+      <div className="flex flex-col items-start justify-between gap-4 border-b border-slate-200 pb-6 md:flex-row md:items-end">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Admin Overview Dashboard</h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            Platform overview
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
             Real-time platform metrics, user moderation, and system administration.
           </p>
         </div>
-        <div className="flex items-center gap-2 px-3.5 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-xs font-semibold">
-          <ShieldCheck className="h-4 w-4 text-emerald-600" /> Server-side Authorization Enforced
-        </div>
+        <span className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-800">
+          <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+          Server-side authorization enforced
+        </span>
       </div>
 
-      {/* Metrics Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {/* Total Users */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Total Students</span>
-            <div className="h-9 w-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              <Users className="h-5 w-5" />
-            </div>
-          </div>
-          <p className="text-3xl font-extrabold text-slate-900">{metrics.totalUsers}</p>
-          <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-500 pt-1">
-            <span className="text-emerald-600 flex items-center gap-1">
-              <UserCheck className="h-3.5 w-3.5" /> {metrics.activeUsers} Active
+            <span className="text-sm font-semibold text-slate-600">Total students</span>
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-700">
+              <Users className="h-5 w-5" aria-hidden="true" />
             </span>
-            <span>•</span>
-            <span className="text-rose-600 flex items-center gap-1">
-              <UserX className="h-3.5 w-3.5" /> {metrics.suspendedUsers} Suspended
+          </div>
+          <p className="text-3xl font-extrabold tabular-nums text-slate-900">{metrics.totalUsers}</p>
+          <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-semibold text-slate-600">
+            <span className="flex items-center gap-1 text-emerald-700">
+              <UserCheck className="h-3.5 w-3.5" aria-hidden="true" /> {metrics.activeUsers} active
+            </span>
+            <span className="flex items-center gap-1 text-rose-700">
+              <UserX className="h-3.5 w-3.5" aria-hidden="true" /> {metrics.suspendedUsers} suspended
             </span>
           </div>
         </div>
 
-        {/* Guidance Requests */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Guidance Sessions</span>
-            <div className="h-9 w-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-              <MessageSquare className="h-5 w-5" />
-            </div>
+            <span className="text-sm font-semibold text-slate-600">Guidance sessions</span>
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-700">
+              <MessageSquare className="h-5 w-5" aria-hidden="true" />
+            </span>
           </div>
-          <p className="text-3xl font-extrabold text-slate-900">{metrics.totalRequests}</p>
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-600 pt-1">
-            <Clock className="h-3.5 w-3.5" /> {metrics.pendingRequests} Pending Review
-          </div>
+          <p className="text-3xl font-extrabold tabular-nums text-slate-900">{metrics.totalRequests}</p>
+          <p className="flex items-center gap-1.5 pt-1 text-xs font-semibold text-amber-700">
+            <Clock className="h-3.5 w-3.5" aria-hidden="true" /> {metrics.pendingRequests} pending review
+          </p>
         </div>
 
-        {/* Skill Catalog */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Skill Catalog</span>
-            <div className="h-9 w-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-              <BookOpen className="h-5 w-5" />
-            </div>
+            <span className="text-sm font-semibold text-slate-600">Skill catalog</span>
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-700">
+              <BookOpen className="h-5 w-5" aria-hidden="true" />
+            </span>
           </div>
-          <p className="text-3xl font-extrabold text-slate-900">{metrics.totalSkills}</p>
-          <p className="text-[11px] font-medium text-slate-500 pt-1">Active peer mentorship topics</p>
+          <p className="text-3xl font-extrabold tabular-nums text-slate-900">{metrics.totalSkills}</p>
+          <p className="pt-1 text-xs font-medium text-slate-600">Active peer mentorship topics</p>
         </div>
 
-        {/* User Reports */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">User Reports</span>
-            <div className="h-9 w-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-              <Flag className="h-5 w-5" />
-            </div>
+            <span className="text-sm font-semibold text-slate-600">User reports</span>
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-rose-50 text-rose-700">
+              <Flag className="h-5 w-5" aria-hidden="true" />
+            </span>
           </div>
-          <p className="text-3xl font-extrabold text-slate-900">{metrics.totalReports}</p>
-          <div className="flex items-center gap-1.5 text-[11px] font-bold text-rose-600 pt-1">
-            <AlertTriangle className="h-3.5 w-3.5" /> {metrics.pendingReports} Action Required
-          </div>
+          <p className="text-3xl font-extrabold tabular-nums text-slate-900">{metrics.totalReports}</p>
+          <p className="flex items-center gap-1.5 pt-1 text-xs font-semibold text-rose-700">
+            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> {metrics.pendingReports} need action
+          </p>
         </div>
       </div>
 
-      {/* Navigation Quick Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Link
           href="/admin/users"
-          className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm hover:border-blue-300 hover:shadow-md transition-all space-y-3 group"
+          className="group space-y-3 rounded-2xl border border-slate-200 bg-white p-6 transition-colors hover:border-blue-300"
         >
-          <div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
-            <Users className="h-5 w-5" />
-          </div>
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-700">
+            <Users className="h-5 w-5" aria-hidden="true" />
+          </span>
           <div>
-            <h3 className="font-bold text-slate-900 group-hover:text-blue-600 transition-colors flex items-center justify-between">
-              User Management
-              <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 transition-opacity" />
-            </h3>
-            <p className="text-xs text-slate-500 mt-1">
-              Search student profiles, inspect details, and toggle account active/suspended status.
+            <h2 className="flex items-center justify-between text-sm font-bold text-slate-900 transition-colors group-hover:text-blue-700">
+              User management
+              <ArrowRight className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            </h2>
+            <p className="mt-1 text-sm leading-6 text-slate-600">
+              Search student profiles, inspect details, and toggle account status.
             </p>
           </div>
         </Link>
 
         <Link
           href="/admin/reports"
-          className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm hover:border-rose-300 hover:shadow-md transition-all space-y-3 group"
+          className="group space-y-3 rounded-2xl border border-slate-200 bg-white p-6 transition-colors hover:border-rose-300"
         >
-          <div className="h-10 w-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold">
-            <Flag className="h-5 w-5" />
-          </div>
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-rose-50 text-rose-700">
+            <Flag className="h-5 w-5" aria-hidden="true" />
+          </span>
           <div>
-            <h3 className="font-bold text-slate-900 group-hover:text-rose-600 transition-colors flex items-center justify-between">
-              Reports & Moderation
-              <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 transition-opacity" />
-            </h3>
-            <p className="text-xs text-slate-500 mt-1">
-              Review incoming student report tickets, mark as Reviewed, Resolve, or Dismiss issues.
+            <h2 className="flex items-center justify-between text-sm font-bold text-slate-900 transition-colors group-hover:text-rose-700">
+              Reports and moderation
+              <ArrowRight className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            </h2>
+            <p className="mt-1 text-sm leading-6 text-slate-600">
+              Review report tickets and mark them reviewed, resolved, or dismissed.
             </p>
           </div>
         </Link>
 
         <Link
           href="/admin/skills"
-          className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm hover:border-purple-300 hover:shadow-md transition-all space-y-3 group"
+          className="group space-y-3 rounded-2xl border border-slate-200 bg-white p-6 transition-colors hover:border-blue-300"
         >
-          <div className="h-10 w-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold">
-            <BookOpen className="h-5 w-5" />
-          </div>
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-700">
+            <BookOpen className="h-5 w-5" aria-hidden="true" />
+          </span>
           <div>
-            <h3 className="font-bold text-slate-900 group-hover:text-purple-600 transition-colors flex items-center justify-between">
-              Skill Catalog
-              <ArrowRight className="h-4 w-4 opacity-0 group-hover:opacity-100 transition-opacity" />
-            </h3>
-            <p className="text-xs text-slate-500 mt-1">
-              Add new skills, update categories, and check reference dependencies before deletion.
+            <h2 className="flex items-center justify-between text-sm font-bold text-slate-900 transition-colors group-hover:text-blue-700">
+              Skill catalog
+              <ArrowRight className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            </h2>
+            <p className="mt-1 text-sm leading-6 text-slate-600">
+              Add skills, update categories, and check dependencies before deletion.
             </p>
           </div>
         </Link>

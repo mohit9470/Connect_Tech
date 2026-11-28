@@ -30,7 +30,7 @@ export async function PATCH(
       { message: "Skill updated successfully.", skill: updatedSkill },
       { status: 200 }
     );
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof AdminServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }
@@ -53,7 +53,7 @@ export async function DELETE(
     const result = await adminService.deleteSkill(session.role, id);
 
     return NextResponse.json(result, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof AdminServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }

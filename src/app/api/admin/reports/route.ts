@@ -11,10 +11,12 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const statusFilter = searchParams.get("status") || undefined;
+    const page = Number.parseInt(searchParams.get("page") || "1", 10);
+    const pageSize = Number.parseInt(searchParams.get("pageSize") || "20", 10);
 
-    const reports = await reportService.getAdminReports(session.role, statusFilter);
-    return NextResponse.json({ reports }, { status: 200 });
-  } catch (error: any) {
+    const result = await reportService.getAdminReports(session.role, statusFilter, page, pageSize);
+    return NextResponse.json(result, { status: 200 });
+  } catch (error) {
     if (error instanceof ReportServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }

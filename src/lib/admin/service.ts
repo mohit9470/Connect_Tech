@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
-import { AccountStatus, ReportStatus, RequestStatus, Role } from "@prisma/client";
+import { buildPagination, normalizePagination } from "@/lib/pagination";
+import { AccountStatus, Prisma, ReportStatus, RequestStatus, Role } from "@prisma/client";
 
 export class AdminServiceError extends Error {
   statusCode: number;
@@ -65,13 +66,16 @@ export const adminService = {
     userRole: string,
     query?: string,
     roleFilter?: string,
-    statusFilter?: string
+    statusFilter?: string,
+    page?: number,
+    pageSize?: number
   ) {
     if (userRole !== Role.ADMIN) {
       throw new AdminServiceError("Forbidden: Admin privileges required.", 403);
     }
 
-    const whereClause: any = {};
+    const { page: safePage, pageSize: safePageSize } = normalizePagination(page, pageSize);
+    const whereClause: Prisma.UserWhereInput = {};
 
     if (query) {
       whereClause.OR = [
@@ -82,39 +86,44 @@ export const adminService = {
     }
 
     if (roleFilter && roleFilter !== "ALL") {
-      whereClause.role = roleFilter;
+      whereClause.role = roleFilter as Role;
     }
 
     if (statusFilter && statusFilter !== "ALL") {
-      whereClause.accountStatus = statusFilter;
+      whereClause.accountStatus = statusFilter as AccountStatus;
     }
 
-    const users = await prisma.user.findMany({
-      where: whereClause,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        accountStatus: true,
-        verificationStatus: true,
-        branch: true,
-        year: true,
-        createdAt: true,
-        _count: {
-          select: {
-            skills: true,
-            sentRequests: true,
-            receivedRequests: true,
-            receivedRatings: true,
-            receivedReports: true,
+    const [users, total] = await Promise.all([
+      prisma.user.findMany({
+        where: whereClause,
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          accountStatus: true,
+          verificationStatus: true,
+          branch: true,
+          year: true,
+          createdAt: true,
+          _count: {
+            select: {
+              skills: true,
+              sentRequests: true,
+              receivedRequests: true,
+              receivedRatings: true,
+              receivedReports: true,
+            },
           },
         },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+        orderBy: { createdAt: "desc" },
+        skip: (safePage - 1) * safePageSize,
+        take: safePageSize,
+      }),
+      prisma.user.count({ where: whereClause }),
+    ]);
 
-    return users;
+    return { users, pagination: buildPagination(safePage, safePageSize, total) };
   },
 
   /**

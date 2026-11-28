@@ -12,7 +12,7 @@ export async function GET() {
   try {
     const assessments = await assessmentService.getAdminAssessments(session.role);
     return NextResponse.json({ assessments }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof AssessmentServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
       { message: "Assessment created successfully.", assessment: created },
       { status: 201 }
     );
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof AssessmentServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }

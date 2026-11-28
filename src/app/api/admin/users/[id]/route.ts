@@ -16,7 +16,7 @@ export async function GET(
     const user = await adminService.getAdminUserById(session.role, id);
 
     return NextResponse.json({ user }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof AdminServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }

@@ -16,7 +16,7 @@ export async function GET(
     const report = await reportService.getAdminReportById(session.role, id);
 
     return NextResponse.json({ report }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof ReportServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }

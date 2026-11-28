@@ -1,16 +1,15 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import {
-  BookOpen,
-  Plus,
-  Edit,
-  Trash2,
-  AlertCircle,
-  CheckCircle2,
-  Loader2,
-  X,
-} from "lucide-react";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { LoadingState, Spinner } from "@/components/ui/Spinner";
+import { Modal } from "@/components/ui/Modal";
+import { Notice } from "@/components/ui/Notice";
+import { Pagination } from "@/components/ui/Pagination";
+import { BookOpen, Edit, Loader2, Plus, Trash2 } from "lucide-react";
+
+const SKILLS_PAGE_SIZE = 9;
 
 interface AdminSkillItem {
   id: string;
@@ -27,20 +26,21 @@ interface AdminSkillItem {
 
 export default function AdminSkillsPage() {
   const [skills, setSkills] = useState<AdminSkillItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminSkillItem | null>(null);
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  // Create/Edit Modal State
-  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSkill, setEditingSkill] = useState<AdminSkillItem | null>(null);
-  const [formName, setFormName] = useState<string>("");
-  const [formCategory, setFormCategory] = useState<string>("");
-  const [formDescription, setFormDescription] = useState<string>("");
-  const [submitting, setSubmitting] = useState<boolean>(false);
+  const [formName, setFormName] = useState("");
+  const [formCategory, setFormCategory] = useState("");
+  const [formDescription, setFormDescription] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const fetchSkills = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await fetch("/api/admin/skills");
       if (!res.ok) {
@@ -48,7 +48,11 @@ export default function AdminSkillsPage() {
         return;
       }
       const data = await res.json();
-      setSkills(data.skills || []);
+      const nextSkills: AdminSkillItem[] = data.skills || [];
+      setSkills(nextSkills);
+      setPage((current) =>
+        Math.min(current, Math.max(1, Math.ceil(nextSkills.length / SKILLS_PAGE_SIZE))),
+      );
     } catch {
       setNotification({ type: "error", message: "Network error fetching skill catalog." });
     } finally {
@@ -57,7 +61,10 @@ export default function AdminSkillsPage() {
   }, []);
 
   useEffect(() => {
-    fetchSkills();
+    async function loadSkills() {
+      await fetchSkills();
+    }
+    loadSkills();
   }, [fetchSkills]);
 
   function openCreateModal() {
@@ -65,6 +72,7 @@ export default function AdminSkillsPage() {
     setFormName("");
     setFormCategory("");
     setFormDescription("");
+    setFormError(null);
     setIsModalOpen(true);
   }
 
@@ -73,12 +81,14 @@ export default function AdminSkillsPage() {
     setFormName(skill.name);
     setFormCategory(skill.category);
     setFormDescription(skill.description);
+    setFormError(null);
     setIsModalOpen(true);
   }
 
   async function handleModalSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
+    setFormError(null);
     setNotification(null);
 
     try {
@@ -99,7 +109,7 @@ export default function AdminSkillsPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        setNotification({ type: "error", message: data.error || "Failed to save skill." });
+        setFormError(data.error || "Failed to save skill.");
       } else {
         setNotification({
           type: "success",
@@ -109,20 +119,21 @@ export default function AdminSkillsPage() {
         fetchSkills();
       }
     } catch {
-      setNotification({ type: "error", message: "Network error saving skill." });
+      setFormError("Network error saving skill.");
     } finally {
       setSubmitting(false);
     }
   }
 
-  async function handleDeleteSkill(skillId: string, skillName: string) {
-    if (!confirm(`Are you sure you want to delete '${skillName}'?`)) return;
+  async function handleDeleteSkill() {
+    if (!deleteTarget) return;
 
-    setActionLoading(skillId);
+    const skill = deleteTarget;
+    setActionLoading(skill.id);
     setNotification(null);
 
     try {
-      const res = await fetch(`/api/admin/skills/${skillId}`, {
+      const res = await fetch(`/api/admin/skills/${skill.id}`, {
         method: "DELETE",
       });
 
@@ -138,192 +149,221 @@ export default function AdminSkillsPage() {
       setNotification({ type: "error", message: "Network error deleting skill." });
     } finally {
       setActionLoading(null);
+      setDeleteTarget(null);
     }
   }
 
+  const totalPages = Math.max(1, Math.ceil(skills.length / SKILLS_PAGE_SIZE));
+  const visibleSkills = skills.slice((page - 1) * SKILLS_PAGE_SIZE, page * SKILLS_PAGE_SIZE);
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-200 pb-6">
+      <div className="flex flex-col items-start justify-between gap-4 border-b border-slate-200 pb-6 md:flex-row md:items-end">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Skill Catalog Management</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Create, update, and manage verified skills and categories available across the platform.
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            Skill catalog
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            Create, update, and manage skills and categories available across the platform.
           </p>
         </div>
 
         <button
+          type="button"
           onClick={openCreateModal}
-          className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-md shadow-blue-600/20 transition-all flex items-center gap-2"
+          className="flex items-center gap-2 rounded-full bg-blue-600 px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-blue-700"
         >
-          <Plus className="h-4 w-4" /> Add New Skill
+          <Plus className="h-4 w-4" aria-hidden="true" /> Add skill
         </button>
       </div>
 
-      {/* Global Notification Banner */}
       {notification && (
-        <div
-          className={`p-4 rounded-2xl border text-xs font-medium flex items-center justify-between gap-3 animate-in fade-in ${
-            notification.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-rose-50 border-rose-200 text-rose-800"
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {notification.type === "success" ? (
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-            ) : (
-              <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
-            )}
-            <span>{notification.message}</span>
-          </div>
-          <button onClick={() => setNotification(null)} className="text-slate-400 hover:text-slate-600 font-bold">
-            ✕
-          </button>
-        </div>
+        <Notice
+          tone={notification.type}
+          message={notification.message}
+          onDismiss={() => setNotification(null)}
+        />
       )}
 
-      {/* Skills Grid */}
       {loading ? (
-        <div className="py-20 text-center space-y-3">
-          <div className="h-6 w-6 border-2 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs text-slate-500 font-medium">Loading skill catalog...</p>
-        </div>
+        <LoadingState label="Loading skill catalog…" />
       ) : skills.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center space-y-3">
-          <BookOpen className="h-10 w-10 text-slate-300 mx-auto" />
-          <h3 className="text-base font-bold text-slate-900">Skill catalog is empty</h3>
-          <button onClick={openCreateModal} className="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-semibold">
-            Add First Skill
-          </button>
-        </div>
+        <EmptyState
+          icon={BookOpen}
+          title="Skill catalog is empty"
+          description="Add your first skill so students can start finding and sharing expertise."
+          action={
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+            >
+              Add skill
+            </button>
+          }
+        />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {skills.map((skill) => (
-            <div
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {visibleSkills.map((skill) => (
+            <article
               key={skill.id}
-              className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm flex flex-col justify-between space-y-4 hover:border-purple-300 transition-all"
+              className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 transition-colors hover:border-blue-300"
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded border border-purple-200">
+                  <span className="rounded border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-800">
                     {skill.category}
                   </span>
                   <div className="flex items-center gap-1">
                     <button
+                      type="button"
                       onClick={() => openEditModal(skill)}
-                      className="p-1 text-slate-400 hover:text-blue-600 transition-colors"
-                      title="Edit Skill"
+                      aria-label={`Edit ${skill.name}`}
+                      className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-blue-700"
                     >
-                      <Edit className="h-4 w-4" />
+                      <Edit className="h-4 w-4" aria-hidden="true" />
                     </button>
                     <button
-                      onClick={() => handleDeleteSkill(skill.id, skill.name)}
+                      type="button"
+                      onClick={() => setDeleteTarget(skill)}
                       disabled={actionLoading === skill.id}
-                      className="p-1 text-slate-400 hover:text-rose-600 transition-colors disabled:opacity-50"
-                      title="Delete Skill"
+                      aria-label={`Delete ${skill.name}`}
+                      className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      {actionLoading === skill.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      )}
                     </button>
                   </div>
                 </div>
 
-                <h3 className="font-bold text-slate-900 text-base">{skill.name}</h3>
-                <p className="text-xs text-slate-500 leading-relaxed">{skill.description}</p>
+                <h2 className="text-base font-bold text-slate-900">{skill.name}</h2>
+                <p className="text-sm leading-6 text-slate-600">{skill.description}</p>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400 font-medium">
-                <span>{skill._count.userSkills} Mentors</span>
-                <span>•</span>
-                <span>{skill._count.guidanceRequests} Sessions</span>
-                <span>•</span>
-                <span>{skill._count.assessments} Quizzes</span>
+              <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs font-medium text-slate-600">
+                <span>{skill._count.userSkills} guides</span>
+                <span aria-hidden="true">·</span>
+                <span>{skill._count.guidanceRequests} sessions</span>
+                <span aria-hidden="true">·</span>
+                <span>{skill._count.assessments} quizzes</span>
               </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Modal for Create/Edit */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-md w-full border border-slate-200/80 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
-            <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-              <h2 className="text-base font-bold text-slate-900">
-                {editingSkill ? "Edit Skill" : "Create New Skill"}
-              </h2>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="h-8 w-8 rounded-full bg-white border border-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleModalSubmit} className="p-6 space-y-4">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">Skill Name</label>
-                <input
-                  type="text"
-                  required
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  placeholder="e.g. Python, Web Development, UI/UX Design"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">Category</label>
-                <input
-                  type="text"
-                  required
-                  value={formCategory}
-                  onChange={(e) => setFormCategory(e.target.value)}
-                  placeholder="e.g. Programming, Data Science, Design, Mobile"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">Description</label>
-                <textarea
-                  required
-                  rows={3}
-                  value={formDescription}
-                  onChange={(e) => setFormDescription(e.target.value)}
-                  placeholder="Provide a clear description of what students will learn..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-normal focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 resize-none"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  disabled={submitting}
-                  className="px-4 py-2.5 text-xs font-semibold text-slate-600 bg-slate-100 rounded-xl"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-all flex items-center gap-2"
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving...
-                    </>
-                  ) : (
-                    "Save Skill"
-                  )}
-                </button>
-              </div>
-            </form>
+            </article>
+            ))}
           </div>
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            total={skills.length}
+            pageSize={SKILLS_PAGE_SIZE}
+            onPageChange={setPage}
+            label="Skill catalog pagination"
+            disabled={loading}
+            className="rounded-2xl border border-slate-200 bg-white"
+          />
         </div>
       )}
+
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={editingSkill ? "Edit skill" : "Create skill"}
+        description={editingSkill ? "Update the skill details." : "Add a new skill to the catalog."}
+        icon={<BookOpen className="h-5 w-5" aria-hidden="true" />}
+      >
+        <form onSubmit={handleModalSubmit} className="space-y-4">
+          {formError && <Notice tone="error" message={formError} onDismiss={() => setFormError(null)} />}
+
+          <div>
+            <label htmlFor="skill-name" className="mb-1.5 block text-sm font-semibold text-slate-700">
+              Skill name
+            </label>
+            <input
+              id="skill-name"
+              type="text"
+              required
+              value={formName}
+              onChange={(e) => setFormName(e.target.value)}
+              placeholder="e.g. Python, Web development, UI/UX design"
+              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-medium"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="skill-category" className="mb-1.5 block text-sm font-semibold text-slate-700">
+              Category
+            </label>
+            <input
+              id="skill-category"
+              type="text"
+              required
+              value={formCategory}
+              onChange={(e) => setFormCategory(e.target.value)}
+              placeholder="e.g. Programming, Data science, Design, Mobile"
+              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-medium"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="skill-description" className="mb-1.5 block text-sm font-semibold text-slate-700">
+              Description
+            </label>
+            <textarea
+              id="skill-description"
+              required
+              rows={3}
+              value={formDescription}
+              onChange={(e) => setFormDescription(e.target.value)}
+              placeholder="Describe what students will learn…"
+              className="w-full resize-none rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              disabled={submitting}
+              className="rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-200 disabled:opacity-60"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+            >
+              {submitting ? (
+                <>
+                  <Spinner className="h-4 w-4 text-white" /> Saving…
+                </>
+              ) : (
+                "Save skill"
+              )}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={!!deleteTarget}
+        onClose={() => {
+          if (!actionLoading) setDeleteTarget(null);
+        }}
+        onConfirm={handleDeleteSkill}
+        title="Delete skill?"
+        description={
+          deleteTarget
+            ? `“${deleteTarget.name}” will be removed from the catalog. This cannot be undone.`
+            : ""
+        }
+        confirmLabel="Delete skill"
+        tone="danger"
+        loading={!!actionLoading}
+      />
     </div>
   );
 }
