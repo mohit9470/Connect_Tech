@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 
 type Theme = "dark" | "light";
 type TransitionDocument = Document & {
@@ -19,7 +19,7 @@ export function ThemeToggle({ className = "" }: ThemeToggleProps) {
     setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
   }, []);
 
-  function toggleTheme(event: React.MouseEvent<HTMLButtonElement>) {
+  function toggleTheme(event: MouseEvent<HTMLButtonElement>) {
     const root = document.documentElement;
     const nextTheme: Theme = root.dataset.theme === "dark" ? "light" : "dark";
     const rect = event.currentTarget.getBoundingClientRect();
