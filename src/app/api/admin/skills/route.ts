@@ -12,7 +12,7 @@ export async function GET() {
 
     const skills = await adminService.getAdminSkills(session.role);
     return NextResponse.json({ skills }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof AdminServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
       { message: "Skill created successfully.", skill },
       { status: 201 }
     );
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof AdminServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }

@@ -31,7 +31,7 @@ export async function PATCH(
       { message: "Question updated successfully.", question: updated },
       { status: 200 }
     );
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof AssessmentServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }
@@ -54,7 +54,7 @@ export async function DELETE(
   try {
     const res = await assessmentService.deleteQuestion(session.role, questionId);
     return NextResponse.json(res, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof AssessmentServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db/prisma";
-import { ReportStatus, Role } from "@prisma/client";
+import { buildPagination, normalizePagination } from "@/lib/pagination";
+import { Prisma, ReportStatus, Role } from "@prisma/client";
 
 export class ReportServiceError extends Error {
   statusCode: number;
@@ -83,43 +84,54 @@ export const reportService = {
   /**
    * Admin: Retrieves all reports with status filtering.
    */
-  async getAdminReports(userRole: string, statusFilter?: string) {
+  async getAdminReports(
+    userRole: string,
+    statusFilter?: string,
+    page?: number,
+    pageSize?: number
+  ) {
     if (userRole !== Role.ADMIN) {
       throw new ReportServiceError("Forbidden: Admin privileges required.", 403);
     }
 
-    const whereClause: any = {};
+    const { page: safePage, pageSize: safePageSize } = normalizePagination(page, pageSize);
+    const whereClause: Prisma.ReportWhereInput = {};
     if (statusFilter && statusFilter !== "ALL") {
-      whereClause.status = statusFilter;
+      whereClause.status = statusFilter as ReportStatus;
     }
 
-    const reports = await prisma.report.findMany({
-      where: whereClause,
-      include: {
-        reporter: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            branch: true,
-            year: true,
+    const [reports, total] = await Promise.all([
+      prisma.report.findMany({
+        where: whereClause,
+        include: {
+          reporter: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              branch: true,
+              year: true,
+            },
+          },
+          reportedUser: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              accountStatus: true,
+              branch: true,
+              year: true,
+            },
           },
         },
-        reportedUser: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            accountStatus: true,
-            branch: true,
-            year: true,
-          },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+        orderBy: { createdAt: "desc" },
+        skip: (safePage - 1) * safePageSize,
+        take: safePageSize,
+      }),
+      prisma.report.count({ where: whereClause }),
+    ]);
 
-    return reports;
+    return { reports, pagination: buildPagination(safePage, safePageSize, total) };
   },
 
   /**
@@ -207,5 +219,61 @@ export const reportService = {
     });
 
     return updatedReport;
+  },
+
+  /**
+   * Admin: Updates multiple open reports in one transaction.
+   * Rejects if any report is missing or already closed.
+   */
+  async updateReportStatuses(
+    userRole: string,
+    reportIds: string[],
+    newStatus: ReportStatus
+  ) {
+    if (userRole !== Role.ADMIN) {
+      throw new ReportServiceError("Forbidden: Admin privileges required.", 403);
+    }
+
+    if (newStatus !== ReportStatus.RESOLVED && newStatus !== ReportStatus.DISMISSED) {
+      throw new ReportServiceError("Bulk actions can only resolve or dismiss reports.", 400);
+    }
+
+    const uniqueIds = Array.from(new Set(reportIds));
+    if (uniqueIds.length === 0) {
+      throw new ReportServiceError("Select at least one report.", 400);
+    }
+
+    const reports = await prisma.report.findMany({
+      where: { id: { in: uniqueIds } },
+      select: { id: true, status: true },
+    });
+
+    if (reports.length !== uniqueIds.length) {
+      throw new ReportServiceError("One or more selected reports were not found.", 404);
+    }
+
+    const alreadyClosed = reports.find(
+      (report) =>
+        report.status === ReportStatus.RESOLVED || report.status === ReportStatus.DISMISSED
+    );
+
+    if (alreadyClosed) {
+      throw new ReportServiceError(
+        "One or more selected reports have already been closed.",
+        400
+      );
+    }
+
+    const resolvedAt = new Date();
+    await prisma.$transaction(
+      uniqueIds.map((id) =>
+        prisma.report.update({
+          where: { id },
+          data: { status: newStatus, resolvedAt },
+        })
+      )
+    );
+
+    return { count: uniqueIds.length };
   },
 };

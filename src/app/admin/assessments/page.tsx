@@ -2,21 +2,15 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
-import {
-  Shield,
-  Plus,
-  BookOpen,
-  Edit2,
-  Trash2,
-  HelpCircle,
-  CheckCircle2,
-  AlertCircle,
-  X,
-  ChevronRight,
-  Sparkles,
-} from "lucide-react";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { LoadingState } from "@/components/ui/Spinner";
+import { Modal } from "@/components/ui/Modal";
+import { Notice } from "@/components/ui/Notice";
+import { Pagination } from "@/components/ui/Pagination";
+import { ChevronRight, Edit2, HelpCircle, Plus, Trash2 } from "lucide-react";
+
+const ASSESSMENTS_PAGE_SIZE = 6;
 
 interface SkillItem {
   id: string;
@@ -44,24 +38,29 @@ interface AssessmentItem {
   _count?: { attempts: number };
 }
 
+type DeleteTarget =
+  | { kind: "assessment"; id: string; title: string }
+  | { kind: "question"; id: string; title: string };
+
 export default function AdminAssessmentsPage() {
   const [assessments, setAssessments] = useState<AssessmentItem[]>([]);
   const [skills, setSkills] = useState<SkillItem[]>([]);
+  const [assessmentPage, setAssessmentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  // Selected Assessment for Question Management
   const [selectedAssessment, setSelectedAssessment] = useState<AssessmentItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
-  // Create Assessment Modal State
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [skillId, setSkillId] = useState("");
   const [passScore, setPassScore] = useState(70);
   const [submittingAssessment, setSubmittingAssessment] = useState(false);
+  const [assessmentFormError, setAssessmentFormError] = useState<string | null>(null);
 
-  // Add Question Modal State
   const [showAddQuestionModal, setShowAddQuestionModal] = useState(false);
   const [qText, setQText] = useState("");
   const [optA, setOptA] = useState("");
@@ -70,12 +69,10 @@ export default function AdminAssessmentsPage() {
   const [optD, setOptD] = useState("");
   const [correctAnswer, setCorrectAnswer] = useState<"A" | "B" | "C" | "D">("A");
   const [submittingQuestion, setSubmittingQuestion] = useState(false);
-
-  // Edit Question State
+  const [questionFormError, setQuestionFormError] = useState<string | null>(null);
   const [editingQuestion, setEditingQuestion] = useState<QuestionItem | null>(null);
 
   const fetchAdminData = useCallback(async () => {
-    setLoading(true);
     try {
       const [assessRes, skillsRes] = await Promise.all([
         fetch("/api/admin/assessments"),
@@ -86,36 +83,44 @@ export default function AdminAssessmentsPage() {
       const skillsData = await skillsRes.json();
 
       if (assessRes.ok) {
-        setAssessments(assessData.assessments || []);
-        if (selectedAssessment) {
-          const updatedSelected = assessData.assessments.find((a: AssessmentItem) => a.id === selectedAssessment.id);
-          if (updatedSelected) setSelectedAssessment(updatedSelected);
-        }
+        const nextAssessments: AssessmentItem[] = assessData.assessments || [];
+        setAssessments(nextAssessments);
+        setAssessmentPage((current) =>
+          Math.min(
+            current,
+            Math.max(1, Math.ceil(nextAssessments.length / ASSESSMENTS_PAGE_SIZE)),
+          ),
+        );
+        setSelectedAssessment((current) => {
+          if (!current) return current;
+          return nextAssessments.find((assessment) => assessment.id === current.id) ?? null;
+        });
       } else {
         setNotification({ type: "error", message: assessData.error || "Failed to load admin assessments." });
       }
 
       if (skillsRes.ok) {
         setSkills(skillsData.skills || []);
-        if (skillsData.skills?.length > 0 && !skillId) {
-          setSkillId(skillsData.skills[0].id);
-        }
+        setSkillId((current) => current || skillsData.skills?.[0]?.id || "");
       }
     } catch {
       setNotification({ type: "error", message: "Network error loading admin assessments." });
     } finally {
       setLoading(false);
     }
-  }, [selectedAssessment, skillId]);
-
-  useEffect(() => {
-    fetchAdminData();
   }, []);
 
-  // Handle Create Assessment
+  useEffect(() => {
+    async function loadAdminData() {
+      await fetchAdminData();
+    }
+    loadAdminData();
+  }, [fetchAdminData]);
+
   async function handleCreateAssessment(e: React.FormEvent) {
     e.preventDefault();
     setSubmittingAssessment(true);
+    setAssessmentFormError(null);
     setNotification(null);
 
     try {
@@ -127,27 +132,28 @@ export default function AdminAssessmentsPage() {
       const data = await res.json();
 
       if (!res.ok) {
-        setNotification({ type: "error", message: data.error || "Failed to create assessment." });
+        setAssessmentFormError(data.error || "Failed to create assessment.");
       } else {
-        setNotification({ type: "success", message: "Assessment created successfully!" });
+        setNotification({ type: "success", message: "Assessment created." });
         setShowCreateModal(false);
         setTitle("");
         setDescription("");
+        setPassScore(70);
         fetchAdminData();
       }
     } catch {
-      setNotification({ type: "error", message: "Network error creating assessment." });
+      setAssessmentFormError("Network error creating assessment.");
     } finally {
       setSubmittingAssessment(false);
     }
   }
 
-  // Handle Add/Edit Question
   async function handleSaveQuestion(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedAssessment) return;
 
     setSubmittingQuestion(true);
+    setQuestionFormError(null);
     setNotification(null);
 
     const isEdit = !!editingQuestion;
@@ -172,503 +178,567 @@ export default function AdminAssessmentsPage() {
 
       const data = await res.json();
       if (!res.ok) {
-        setNotification({ type: "error", message: data.error || "Failed to save question." });
+        setQuestionFormError(data.error || "Failed to save question.");
       } else {
-        setNotification({ type: "success", message: isEdit ? "Question updated!" : "Question added to assessment!" });
-        setShowAddQuestionModal(false);
-        setEditingQuestion(null);
+        setNotification({ type: "success", message: isEdit ? "Question updated." : "Question added." });
+        closeQuestionModal();
         setQText("");
         setOptA("");
         setOptB("");
         setOptC("");
         setOptD("");
+        setCorrectAnswer("A");
         fetchAdminData();
       }
     } catch {
-      setNotification({ type: "error", message: "Network error saving question." });
+      setQuestionFormError("Network error saving question.");
     } finally {
       setSubmittingQuestion(false);
     }
   }
 
-  // Handle Delete Question
-  async function handleDeleteQuestion(qId: string) {
-    if (!confirm("Are you sure you want to delete this question?")) return;
+  function requestDeleteQuestion(question: QuestionItem) {
+    setDeleteTarget({ kind: "question", id: question.id, title: question.question });
+  }
+
+  function requestDeleteAssessment(assessment: AssessmentItem) {
+    setDeleteTarget({ kind: "assessment", id: assessment.id, title: assessment.title });
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+
+    const target = deleteTarget;
+    setDeleting(true);
+    setNotification(null);
+
     try {
-      const res = await fetch(`/api/admin/questions/${qId}`, { method: "DELETE" });
+      const url =
+        target.kind === "assessment"
+          ? `/api/admin/assessments/${target.id}`
+          : `/api/admin/questions/${target.id}`;
+      const res = await fetch(url, { method: "DELETE" });
+
       if (res.ok) {
-        setNotification({ type: "success", message: "Question deleted successfully." });
+        setNotification({
+          type: "success",
+          message: target.kind === "assessment" ? "Assessment deleted." : "Question deleted.",
+        });
+        if (target.kind === "assessment" && selectedAssessment?.id === target.id) {
+          setSelectedAssessment(null);
+        }
         fetchAdminData();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setNotification({
+          type: "error",
+          message:
+            data.error ||
+            (target.kind === "assessment" ? "Failed to delete assessment." : "Failed to delete question."),
+        });
       }
     } catch {
-      setNotification({ type: "error", message: "Failed to delete question." });
+      setNotification({
+        type: "error",
+        message:
+          target.kind === "assessment" ? "Failed to delete assessment." : "Failed to delete question.",
+      });
+    } finally {
+      setDeleting(false);
+      setDeleteTarget(null);
     }
   }
 
-  // Handle Delete Assessment
-  async function handleDeleteAssessment(aId: string) {
-    if (!confirm("Are you sure you want to delete this assessment? All associated questions will be removed.")) return;
-    try {
-      const res = await fetch(`/api/admin/assessments/${aId}`, { method: "DELETE" });
-      if (res.ok) {
-        setNotification({ type: "success", message: "Assessment deleted." });
-        if (selectedAssessment?.id === aId) setSelectedAssessment(null);
-        fetchAdminData();
-      }
-    } catch {
-      setNotification({ type: "error", message: "Failed to delete assessment." });
-    }
+  function openCreateModal() {
+    setAssessmentFormError(null);
+    setShowCreateModal(true);
   }
 
-  function openEditQuestionModal(q: QuestionItem) {
-    setEditingQuestion(q);
-    setQText(q.question);
-    setOptA(q.optionA);
-    setOptB(q.optionB);
-    setOptC(q.optionC);
-    setOptD(q.optionD);
-    setCorrectAnswer(q.correctAnswer);
+  function openAddQuestionModal() {
+    setEditingQuestion(null);
+    setQText("");
+    setOptA("");
+    setOptB("");
+    setOptC("");
+    setOptD("");
+    setCorrectAnswer("A");
+    setQuestionFormError(null);
     setShowAddQuestionModal(true);
   }
 
+  function openEditQuestionModal(question: QuestionItem) {
+    setEditingQuestion(question);
+    setQText(question.question);
+    setOptA(question.optionA);
+    setOptB(question.optionB);
+    setOptC(question.optionC);
+    setOptD(question.optionD);
+    setCorrectAnswer(question.correctAnswer);
+    setQuestionFormError(null);
+    setShowAddQuestionModal(true);
+  }
+
+  function closeQuestionModal() {
+    setShowAddQuestionModal(false);
+    setEditingQuestion(null);
+    setQuestionFormError(null);
+  }
+
+  const totalAssessmentPages = Math.max(
+    1,
+    Math.ceil(assessments.length / ASSESSMENTS_PAGE_SIZE),
+  );
+  const visibleAssessments = assessments.slice(
+    (assessmentPage - 1) * ASSESSMENTS_PAGE_SIZE,
+    assessmentPage * ASSESSMENTS_PAGE_SIZE,
+  );
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
-      <Navbar />
-
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-        {/* Header Title */}
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-200 pb-6">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <Link href="/admin" className="text-xs font-semibold text-slate-500 hover:text-blue-600">
-                Admin
-              </Link>
-              <ChevronRight className="h-3 w-3 text-slate-400" />
-              <span className="text-xs font-semibold text-blue-600">Assessments</span>
-            </div>
-            <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Assessment Administration</h1>
-            <p className="text-sm text-slate-500 mt-1">
-              Author skill assessments, manage multiple-choice questions, and define correct answers.
-            </p>
+    <div className="space-y-8">
+      <div className="flex flex-col items-start justify-between gap-4 border-b border-slate-200 pb-6 md:flex-row md:items-end">
+        <div>
+          <div className="mb-1 flex items-center gap-2">
+            <Link href="/admin" className="text-xs font-semibold text-slate-600 hover:text-blue-700">
+              Admin
+            </Link>
+            <ChevronRight className="h-3 w-3 text-slate-500" aria-hidden="true" />
+            <span className="text-xs font-semibold text-blue-700">Assessments</span>
           </div>
-
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl text-xs shadow-md shadow-blue-600/20 flex items-center gap-2"
-          >
-            <Plus className="h-4 w-4" />
-            Create Assessment
-          </button>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            Assessment administration
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            Author skill assessments, manage multiple-choice questions, and define correct answers.
+          </p>
         </div>
 
-        {/* Notification Banner */}
-        {notification && (
-          <div
-            className={`p-4 rounded-2xl border text-xs font-medium flex items-center justify-between gap-3 ${
-              notification.type === "success"
-                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                : "bg-rose-50 border-rose-200 text-rose-800"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              {notification.type === "success" ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-              ) : (
-                <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
-              )}
-              <span>{notification.message}</span>
-            </div>
-            <button onClick={() => setNotification(null)} className="text-slate-400 font-bold">
-              ✕
-            </button>
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={openCreateModal}
+          className="flex items-center gap-2 rounded-full bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Create assessment
+        </button>
+      </div>
 
-        {/* Main Grid: Assessment List & Question Manager */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Assessment List Column */}
-          <div className="space-y-4">
-            <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-blue-600" />
-              Configured Assessments ({assessments.length})
-            </h2>
+      {notification && (
+        <Notice
+          tone={notification.type}
+          message={notification.message}
+          onDismiss={() => setNotification(null)}
+        />
+      )}
 
-            {loading ? (
-              <div className="p-8 text-center text-xs text-slate-500">Loading admin assessments...</div>
-            ) : assessments.length === 0 ? (
-              <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center text-xs text-slate-400 space-y-2">
-                <p>No assessments created yet.</p>
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+        {/* Assessment list */}
+        <section className="space-y-4">
+          <h2 className="text-base font-bold text-slate-900">
+            Configured assessments ({assessments.length})
+          </h2>
+
+          {loading ? (
+            <LoadingState label="Loading assessments…" />
+          ) : assessments.length === 0 ? (
+            <EmptyState
+              icon={HelpCircle}
+              title="No assessments yet"
+              description="Create your first assessment to start authoring questions."
+              action={
                 <button
-                  onClick={() => setShowCreateModal(true)}
-                  className="text-blue-600 font-semibold hover:underline"
+                  type="button"
+                  onClick={openCreateModal}
+                  className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
                 >
-                  Create your first assessment
+                  Create assessment
                 </button>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {assessments.map((item) => {
-                  const isSelected = selectedAssessment?.id === item.id;
+              }
+            />
+          ) : (
+            <div className="space-y-3">
+              <ul className="space-y-3">
+                {visibleAssessments.map((item) => {
+                const isSelected = selectedAssessment?.id === item.id;
 
-                  return (
-                    <div
-                      key={item.id}
-                      onClick={() => setSelectedAssessment(item)}
-                      className={`p-5 rounded-2xl border transition-all cursor-pointer space-y-3 ${
-                        isSelected
-                          ? "bg-blue-50/50 border-blue-500 shadow-sm"
-                          : "bg-white border-slate-200/80 hover:border-slate-300"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 bg-blue-100/60 px-2 py-0.5 rounded">
-                            {item.skill.name}
-                          </span>
-                          <h3 className="font-bold text-slate-900 text-sm mt-1">{item.title}</h3>
-                        </div>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteAssessment(item.id);
-                          }}
-                          className="text-slate-400 hover:text-rose-600 p-1.5 rounded-lg transition-colors"
-                          title="Delete Assessment"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-
-                      <p className="text-xs text-slate-500 line-clamp-2">{item.description}</p>
-
-                      <div className="flex items-center justify-between text-[11px] text-slate-400 font-medium pt-2 border-t border-slate-100">
-                        <span>{item.questions.length} Questions</span>
-                        <span>Pass Mark: {item.passScore}%</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Question Manager Column */}
-          <div className="lg:col-span-2 space-y-4">
-            {selectedAssessment ? (
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-6 md:p-8 shadow-sm space-y-6">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-                  <div>
-                    <span className="text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-md">
-                      Skill: {selectedAssessment.skill.name}
-                    </span>
-                    <h2 className="text-xl font-bold text-slate-900 mt-1">{selectedAssessment.title}</h2>
-                    <p className="text-xs text-slate-500">{selectedAssessment.description}</p>
-                  </div>
-
-                  <button
-                    onClick={() => {
-                      setEditingQuestion(null);
-                      setQText("");
-                      setOptA("");
-                      setOptB("");
-                      setOptC("");
-                      setOptD("");
-                      setCorrectAnswer("A");
-                      setShowAddQuestionModal(true);
-                    }}
-                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-xs transition-colors shadow-sm flex items-center gap-1.5 shrink-0"
+                return (
+                  <li
+                    key={item.id}
+                    className={`relative rounded-2xl border transition-colors ${
+                      isSelected
+                        ? "border-blue-500 bg-blue-50/60"
+                        : "border-slate-200 bg-white hover:border-slate-300"
+                    }`}
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    Add Question
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAssessment(item)}
+                      aria-pressed={isSelected}
+                      className="block w-full space-y-3 p-5 pr-12 text-left"
+                    >
+                      <span className="inline-block rounded bg-blue-100/70 px-2 py-0.5 text-xs font-bold text-blue-800">
+                        {item.skill.name}
+                      </span>
+                      <span className="mt-1 block text-sm font-bold text-slate-900">{item.title}</span>
+                      <span className="line-clamp-2 block text-sm leading-6 text-slate-600">
+                        {item.description}
+                      </span>
+                      <span className="flex items-center justify-between border-t border-slate-100 pt-2 text-xs font-medium text-slate-600">
+                        <span>{item.questions.length} questions</span>
+                        <span>Pass mark: {item.passScore}%</span>
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => requestDeleteAssessment(item)}
+                      aria-label={`Delete ${item.title}`}
+                      className="absolute right-3 top-3 rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-700"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+                })}
+              </ul>
+              <Pagination
+                page={assessmentPage}
+                totalPages={totalAssessmentPages}
+                total={assessments.length}
+                pageSize={ASSESSMENTS_PAGE_SIZE}
+                onPageChange={setAssessmentPage}
+                label="Assessment list pagination"
+                disabled={loading}
+                className="rounded-2xl border border-slate-200 bg-white"
+              />
+            </div>
+          )}
+        </section>
+
+        {/* Question manager */}
+        <section className="space-y-4 lg:col-span-2">
+          {selectedAssessment ? (
+            <div className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 md:p-8">
+              <div className="flex flex-col items-start justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center">
+                <div>
+                  <span className="rounded-md bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-800">
+                    Skill: {selectedAssessment.skill.name}
+                  </span>
+                  <h2 className="mt-1 text-xl font-bold text-slate-900">{selectedAssessment.title}</h2>
+                  <p className="mt-1 text-sm leading-6 text-slate-600">{selectedAssessment.description}</p>
                 </div>
 
-                {/* Questions List */}
-                <div className="space-y-4">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Configured Questions ({selectedAssessment.questions.length})
-                  </h3>
+                <button
+                  type="button"
+                  onClick={openAddQuestionModal}
+                  className="flex shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Add question
+                </button>
+              </div>
 
-                  {selectedAssessment.questions.length === 0 ? (
-                    <div className="p-8 bg-slate-50 rounded-2xl border border-slate-200/80 text-center text-xs text-slate-400 space-y-2">
-                      <p>No questions added to this assessment yet.</p>
-                      <button
-                        onClick={() => setShowAddQuestionModal(true)}
-                        className="text-indigo-600 font-semibold hover:underline"
-                      >
-                        + Add the first question
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {selectedAssessment.questions.map((q, idx) => (
-                        <div
-                          key={q.id}
-                          className="p-5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3"
+              <div className="space-y-4">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Questions ({selectedAssessment.questions.length})
+                </h3>
+
+                {selectedAssessment.questions.length === 0 ? (
+                  <div className="space-y-2 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
+                    <p className="text-sm text-slate-600">No questions added to this assessment yet.</p>
+                    <button
+                      type="button"
+                      onClick={openAddQuestionModal}
+                      className="text-sm font-semibold text-blue-700 hover:underline"
+                    >
+                      Add the first question
+                    </button>
+                  </div>
+                ) : (
+                  <ul className="space-y-4">
+                    {selectedAssessment.questions.map((question, index) => {
+                      const options = {
+                        A: question.optionA,
+                        B: question.optionB,
+                        C: question.optionC,
+                        D: question.optionD,
+                      } as const;
+
+                      return (
+                        <li
+                          key={question.id}
+                          className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-5"
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <h4 className="font-bold text-sm text-slate-900">
-                              Q{idx + 1}. {q.question}
+                            <h4 className="text-sm font-bold text-slate-900">
+                              {index + 1}. {question.question}
                             </h4>
 
-                            <div className="flex items-center gap-1 shrink-0">
+                            <div className="flex shrink-0 items-center gap-1">
                               <button
-                                onClick={() => openEditQuestionModal(q)}
-                                className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-white rounded-lg transition-colors"
-                                title="Edit Question"
+                                type="button"
+                                onClick={() => openEditQuestionModal(question)}
+                                aria-label={`Edit question ${index + 1}`}
+                                className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-white hover:text-blue-700"
                               >
-                                <Edit2 className="h-3.5 w-3.5" />
+                                <Edit2 className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
                               <button
-                                onClick={() => handleDeleteQuestion(q.id)}
-                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-white rounded-lg transition-colors"
-                                title="Delete Question"
+                                type="button"
+                                onClick={() => requestDeleteQuestion(question)}
+                                aria-label={`Delete question ${index + 1}`}
+                                className="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-white hover:text-rose-700"
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
                             </div>
                           </div>
 
-                          {/* Options Grid */}
-                          <div className="grid grid-cols-2 gap-2 text-xs">
-                            <div className={`p-2.5 rounded-xl border font-medium ${q.correctAnswer === "A" ? "bg-emerald-50 border-emerald-300 text-emerald-900 font-bold" : "bg-white border-slate-200 text-slate-700"}`}>
-                              <span className="font-bold mr-1.5">A.</span> {q.optionA}
-                              {q.correctAnswer === "A" && <span className="ml-2 text-[10px] bg-emerald-600 text-white px-1.5 py-0.5 rounded">Correct</span>}
-                            </div>
+                          <div className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+                            {(Object.keys(options) as Array<keyof typeof options>).map((key) => {
+                              const isCorrect = question.correctAnswer === key;
 
-                            <div className={`p-2.5 rounded-xl border font-medium ${q.correctAnswer === "B" ? "bg-emerald-50 border-emerald-300 text-emerald-900 font-bold" : "bg-white border-slate-200 text-slate-700"}`}>
-                              <span className="font-bold mr-1.5">B.</span> {q.optionB}
-                              {q.correctAnswer === "B" && <span className="ml-2 text-[10px] bg-emerald-600 text-white px-1.5 py-0.5 rounded">Correct</span>}
-                            </div>
-
-                            <div className={`p-2.5 rounded-xl border font-medium ${q.correctAnswer === "C" ? "bg-emerald-50 border-emerald-300 text-emerald-900 font-bold" : "bg-white border-slate-200 text-slate-700"}`}>
-                              <span className="font-bold mr-1.5">C.</span> {q.optionC}
-                              {q.correctAnswer === "C" && <span className="ml-2 text-[10px] bg-emerald-600 text-white px-1.5 py-0.5 rounded">Correct</span>}
-                            </div>
-
-                            <div className={`p-2.5 rounded-xl border font-medium ${q.correctAnswer === "D" ? "bg-emerald-50 border-emerald-300 text-emerald-900 font-bold" : "bg-white border-slate-200 text-slate-700"}`}>
-                              <span className="font-bold mr-1.5">D.</span> {q.optionD}
-                              {q.correctAnswer === "D" && <span className="ml-2 text-[10px] bg-emerald-600 text-white px-1.5 py-0.5 rounded">Correct</span>}
-                            </div>
+                              return (
+                                <div
+                                  key={key}
+                                  className={`rounded-xl border p-2.5 font-medium ${
+                                    isCorrect
+                                      ? "border-emerald-300 bg-emerald-50 font-bold text-emerald-900"
+                                      : "border-slate-200 bg-white text-slate-700"
+                                  }`}
+                                >
+                                  <span className="mr-1.5 font-bold">{key}.</span>
+                                  {options[key]}
+                                  {isCorrect && (
+                                    <span className="ml-2 rounded bg-emerald-600 px-1.5 py-0.5 text-xs font-semibold text-white">
+                                      Correct
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })}
                           </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </div>
-            ) : (
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center text-slate-400 text-xs space-y-2">
-                <HelpCircle className="h-8 w-8 mx-auto text-slate-300" />
-                <p className="font-bold text-slate-600 text-sm">Select an assessment to manage questions</p>
-                <p>Click on any assessment card on the left to view, add, or edit its questions.</p>
-              </div>
-            )}
-          </div>
-        </div>
-      </main>
-
-      {/* Create Assessment Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-6">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-slate-900 text-lg">Create New Assessment</h3>
-              <button onClick={() => setShowCreateModal(false)} className="text-slate-400 hover:text-slate-600">
-                <X className="h-5 w-5" />
-              </button>
             </div>
+          ) : (
+            <EmptyState
+              icon={HelpCircle}
+              title="Select an assessment"
+              description="Choose an assessment on the left to view, add, or edit its questions."
+            />
+          )}
+        </section>
+      </div>
 
-            <form onSubmit={handleCreateAssessment} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                  Target Skill
-                </label>
-                <select
-                  value={skillId}
-                  onChange={(e) => setSkillId(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none"
-                >
-                  {skills.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.category})
-                    </option>
-                  ))}
-                </select>
-              </div>
+      {/* Create assessment modal */}
+      <Modal
+        isOpen={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        title="Create assessment"
+        description="Author a new quiz for a skill."
+        icon={<Plus className="h-5 w-5" aria-hidden="true" />}
+      >
+        <form onSubmit={handleCreateAssessment} className="space-y-4">
+          {assessmentFormError && (
+            <Notice tone="error" message={assessmentFormError} onDismiss={() => setAssessmentFormError(null)} />
+          )}
 
-              <div>
-                <label className="block font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                  Assessment Title
+          {skills.length === 0 && (
+            <Notice tone="info" message="No skills are available in the catalog yet." />
+          )}
+
+          <div>
+            <label htmlFor="create-skill" className="mb-1.5 block text-sm font-semibold text-slate-700">
+              Target skill
+            </label>
+            <select
+              id="create-skill"
+              value={skillId}
+              onChange={(e) => setSkillId(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"
+            >
+              {skills.map((skill) => (
+                <option key={skill.id} value={skill.id}>
+                  {skill.name} ({skill.category})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="create-title" className="mb-1.5 block text-sm font-semibold text-slate-700">
+              Assessment title
+            </label>
+            <input
+              id="create-title"
+              type="text"
+              required
+              placeholder="e.g. Python programming fundamentals"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="create-description" className="mb-1.5 block text-sm font-semibold text-slate-700">
+              Description
+            </label>
+            <textarea
+              id="create-description"
+              rows={3}
+              required
+              placeholder="Describe the scope of this quiz…"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full resize-none rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="create-pass" className="mb-1.5 block text-sm font-semibold text-slate-700">
+              Pass mark (%)
+            </label>
+            <input
+              id="create-pass"
+              type="number"
+              min={1}
+              max={100}
+              value={passScore}
+              onChange={(e) => setPassScore(Number(e.target.value))}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setShowCreateModal(false)}
+              className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submittingAssessment || skills.length === 0}
+              className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+            >
+              {submittingAssessment ? "Creating…" : "Create assessment"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Add or edit question modal */}
+      <Modal
+        isOpen={showAddQuestionModal && !!selectedAssessment}
+        onClose={closeQuestionModal}
+        size="lg"
+        title={editingQuestion ? "Edit question" : "Add question"}
+        description={selectedAssessment?.title}
+        icon={<HelpCircle className="h-5 w-5" aria-hidden="true" />}
+      >
+        <form onSubmit={handleSaveQuestion} className="space-y-4">
+          {questionFormError && (
+            <Notice tone="error" message={questionFormError} onDismiss={() => setQuestionFormError(null)} />
+          )}
+
+          <div>
+            <label htmlFor="question-text" className="mb-1.5 block text-sm font-semibold text-slate-700">
+              Question text
+            </label>
+            <textarea
+              id="question-text"
+              rows={2}
+              required
+              placeholder="Enter the question text…"
+              value={qText}
+              onChange={(e) => setQText(e.target.value)}
+              className="w-full resize-none rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {[
+              { id: "option-a", label: "Option A", value: optA, setValue: setOptA },
+              { id: "option-b", label: "Option B", value: optB, setValue: setOptB },
+              { id: "option-c", label: "Option C", value: optC, setValue: setOptC },
+              { id: "option-d", label: "Option D", value: optD, setValue: setOptD },
+            ].map((option) => (
+              <div key={option.id}>
+                <label htmlFor={option.id} className="mb-1.5 block text-sm font-semibold text-slate-700">
+                  {option.label}
                 </label>
                 <input
+                  id={option.id}
                   type="text"
                   required
-                  placeholder="e.g. Python Programming Fundamentals"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none"
+                  value={option.value}
+                  onChange={(e) => option.setValue(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 />
               </div>
-
-              <div>
-                <label className="block font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                  Description
-                </label>
-                <textarea
-                  rows={3}
-                  required
-                  placeholder="Describe the scope of this quiz..."
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs resize-none focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                  Pass Mark Score (%)
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={passScore}
-                  onChange={(e) => setPassScore(Number(e.target.value))}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingAssessment}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl"
-                >
-                  {submittingAssessment ? "Creating..." : "Save Assessment"}
-                </button>
-              </div>
-            </form>
+            ))}
           </div>
-        </div>
-      )}
 
-      {/* Add / Edit Question Modal */}
-      {showAddQuestionModal && selectedAssessment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
-          <div className="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-6">
-            <div className="flex items-center justify-between">
-              <h3 className="font-bold text-slate-900 text-lg">
-                {editingQuestion ? "Edit Question" : "Add Question to " + selectedAssessment.title}
-              </h3>
-              <button onClick={() => setShowAddQuestionModal(false)} className="text-slate-400 hover:text-slate-600">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveQuestion} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                  Question Text
-                </label>
-                <textarea
-                  rows={2}
-                  required
-                  placeholder="Enter the question text..."
-                  value={qText}
-                  onChange={(e) => setQText(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs resize-none focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold uppercase tracking-wider text-slate-500 mb-1">Option A</label>
-                  <input
-                    type="text"
-                    required
-                    value={optA}
-                    onChange={(e) => setOptA(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold uppercase tracking-wider text-slate-500 mb-1">Option B</label>
-                  <input
-                    type="text"
-                    required
-                    value={optB}
-                    onChange={(e) => setOptB(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold uppercase tracking-wider text-slate-500 mb-1">Option C</label>
-                  <input
-                    type="text"
-                    required
-                    value={optC}
-                    onChange={(e) => setOptC(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold uppercase tracking-wider text-slate-500 mb-1">Option D</label>
-                  <input
-                    type="text"
-                    required
-                    value={optD}
-                    onChange={(e) => setOptD(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                  Correct Answer
-                </label>
-                <select
-                  value={correctAnswer}
-                  onChange={(e) => setCorrectAnswer(e.target.value as any)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none font-bold text-emerald-700"
-                >
-                  <option value="A">Option A is Correct</option>
-                  <option value="B">Option B is Correct</option>
-                  <option value="C">Option C is Correct</option>
-                  <option value="D">Option D is Correct</option>
-                </select>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddQuestionModal(false)}
-                  className="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingQuestion}
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl"
-                >
-                  {submittingQuestion ? "Saving..." : "Save Question"}
-                </button>
-              </div>
-            </form>
+          <div>
+            <label htmlFor="question-correct" className="mb-1.5 block text-sm font-semibold text-slate-700">
+              Correct answer
+            </label>
+            <select
+              id="question-correct"
+              value={correctAnswer}
+              onChange={(e) => setCorrectAnswer(e.target.value as "A" | "B" | "C" | "D")}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-emerald-800"
+            >
+              <option value="A">Option A</option>
+              <option value="B">Option B</option>
+              <option value="C">Option C</option>
+              <option value="D">Option D</option>
+            </select>
           </div>
-        </div>
-      )}
 
-      <Footer />
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={closeQuestionModal}
+              className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submittingQuestion}
+              className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+            >
+              {submittingQuestion ? "Saving…" : "Save question"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={!!deleteTarget}
+        onClose={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+        onConfirm={handleConfirmDelete}
+        title={deleteTarget?.kind === "assessment" ? "Delete assessment?" : "Delete question?"}
+        description={
+          deleteTarget
+            ? deleteTarget.kind === "assessment"
+              ? `“${deleteTarget.title}” and all of its questions will be removed. This cannot be undone.`
+              : `This question will be removed from “${selectedAssessment?.title ?? "the assessment"}”. This cannot be undone.`
+            : ""
+        }
+        confirmLabel={deleteTarget?.kind === "assessment" ? "Delete assessment" : "Delete question"}
+        tone="danger"
+        loading={deleting}
+      />
     </div>
   );
 }

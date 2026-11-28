@@ -13,16 +13,20 @@ export async function GET(request: Request) {
     const query = searchParams.get("query") || undefined;
     const roleFilter = searchParams.get("role") || undefined;
     const statusFilter = searchParams.get("status") || undefined;
+    const page = Number.parseInt(searchParams.get("page") || "1", 10);
+    const pageSize = Number.parseInt(searchParams.get("pageSize") || "20", 10);
 
-    const users = await adminService.getAdminUsers(
+    const result = await adminService.getAdminUsers(
       session.role,
       query,
       roleFilter,
-      statusFilter
+      statusFilter,
+      page,
+      pageSize
     );
 
-    return NextResponse.json({ users }, { status: 200 });
-  } catch (error: any) {
+    return NextResponse.json(result, { status: 200 });
+  } catch (error) {
     if (error instanceof AdminServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }

@@ -35,7 +35,7 @@ export async function PATCH(
       { message: `User status updated to ${result.data.accountStatus}.`, user: updatedUser },
       { status: 200 }
     );
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof AdminServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }

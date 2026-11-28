@@ -32,7 +32,7 @@ export async function POST(
       { message: "Question added successfully.", question },
       { status: 201 }
     );
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof AssessmentServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }
