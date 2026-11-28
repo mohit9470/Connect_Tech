@@ -22,5 +22,16 @@ export const updateReportStatusSchema = z.object({
   }),
 });
 
+export const bulkUpdateReportStatusSchema = z.object({
+  reportIds: z
+    .array(z.string().min(1, "Report ID is required"))
+    .min(1, "Select at least one report")
+    .max(50, "Select no more than 50 reports at a time"),
+  status: z.enum(["RESOLVED", "DISMISSED"], {
+    message: "Bulk status must be RESOLVED or DISMISSED",
+  }),
+});
+
 export type CreateReportInput = z.infer<typeof createReportSchema>;
 export type UpdateReportStatusInput = z.infer<typeof updateReportStatusSchema>;
+export type BulkUpdateReportStatusInput = z.infer<typeof bulkUpdateReportStatusSchema>;

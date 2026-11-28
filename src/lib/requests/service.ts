@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db/prisma";
-import { RequestStatus } from "@prisma/client";
+import { Prisma, RequestStatus } from "@prisma/client";
 
 export class RequestServiceError extends Error {
   statusCode: number;
@@ -204,7 +204,7 @@ export const requestsService = {
       throw new RequestServiceError("Authentication required.", 401);
     }
 
-    let whereClause: any = {};
+    let whereClause: Prisma.GuidanceRequestWhereInput = {};
     if (filterType === "sent") {
       whereClause = { senderId: userId };
     } else if (filterType === "received") {

@@ -29,7 +29,7 @@ export async function POST(request: Request) {
       { message: "Report submitted successfully. Our admin team will review it.", report },
       { status: 201 }
     );
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof ReportServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }

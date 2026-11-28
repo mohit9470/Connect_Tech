@@ -39,7 +39,7 @@ export async function POST(
       },
       { status: 201 }
     );
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof AssessmentServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }
@@ -48,10 +48,7 @@ export async function POST(
   }
 }
 
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function GET() {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -60,7 +57,7 @@ export async function GET(
   try {
     const attempts = await assessmentService.getStudentAttemptHistory(session.id);
     return NextResponse.json({ attempts }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof AssessmentServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }
