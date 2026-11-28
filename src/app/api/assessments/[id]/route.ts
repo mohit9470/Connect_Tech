@@ -16,7 +16,7 @@ export async function GET(
   try {
     const assessment = await assessmentService.getStudentAssessmentById(id);
     return NextResponse.json({ assessment }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof AssessmentServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }

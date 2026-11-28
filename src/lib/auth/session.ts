@@ -4,7 +4,9 @@ import { UserRole, AccountStatus, VerificationStatus } from "@/types";
 
 const COOKIE_NAME = "connect_tech_session";
 const JWT_SECRET = new TextEncoder().encode(
-  process.env.NEXTAUTH_SECRET || "connect-tech-secret-key-development-mode-12345"
+  process.env.AUTH_SECRET ||
+    process.env.NEXTAUTH_SECRET ||
+    "connect-tech-secret-key-development-mode-12345"
 );
 
 export interface JWTPayload {

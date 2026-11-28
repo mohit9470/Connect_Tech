@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Star, X, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { Star } from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
+import { Notice } from "@/components/ui/Notice";
+import { Spinner } from "@/components/ui/Spinner";
 
 interface RatingModalProps {
   guidanceRequestId: string;
@@ -12,6 +15,54 @@ interface RatingModalProps {
   onSuccess: () => void;
 }
 
+interface StarRatingProps {
+  name: string;
+  label: string;
+  value: number;
+  disabled?: boolean;
+  onChange: (value: number) => void;
+}
+
+function StarRating({ name, label, value, disabled, onChange }: StarRatingProps) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between text-sm font-semibold text-slate-700">
+        <span>{label}</span>
+        <span className="font-bold tabular-nums text-amber-700">{value} / 5</span>
+      </div>
+      <div className="flex items-center gap-1" role="radiogroup" aria-label={label}>
+        {[1, 2, 3, 4, 5].map((star) => (
+          <label
+            key={star}
+            className={`cursor-pointer rounded-md p-1 transition-transform hover:scale-110 focus-within:ring-2 focus-within:ring-blue-600 focus-within:ring-offset-2 ${
+              disabled ? "pointer-events-none opacity-60" : ""
+            }`}
+          >
+            <input
+              type="radio"
+              name={name}
+              value={star}
+              checked={star === value}
+              onChange={() => onChange(star)}
+              disabled={disabled}
+              className="sr-only"
+            />
+            <Star
+              className={`h-6 w-6 ${
+                star <= value
+                  ? "fill-amber-400 text-amber-500"
+                  : "fill-slate-100 text-slate-400"
+              }`}
+              aria-hidden="true"
+            />
+            <span className="sr-only">{star} out of 5</span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function RatingModal({
   guidanceRequestId,
   targetUserName,
@@ -20,16 +71,14 @@ export function RatingModal({
   onClose,
   onSuccess,
 }: RatingModalProps) {
-  const [communicationScore, setCommunicationScore] = useState<number>(5);
-  const [knowledgeScore, setKnowledgeScore] = useState<number>(5);
-  const [helpfulnessScore, setHelpfulnessScore] = useState<number>(5);
-  const [comment, setComment] = useState<string>("");
+  const [communicationScore, setCommunicationScore] = useState(5);
+  const [knowledgeScore, setKnowledgeScore] = useState(5);
+  const [helpfulnessScore, setHelpfulnessScore] = useState(5);
+  const [comment, setComment] = useState("");
 
-  const [submitting, setSubmitting] = useState<boolean>(false);
+  const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
-  if (!isOpen) return null;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -55,7 +104,7 @@ export function RatingModal({
       if (!res.ok) {
         setErrorMessage(data.error || "Failed to submit feedback.");
       } else {
-        setSuccessMessage("Feedback submitted successfully!");
+        setSuccessMessage("Feedback submitted.");
         setTimeout(() => {
           onSuccess();
           onClose();
@@ -68,142 +117,89 @@ export function RatingModal({
     }
   }
 
-  function StarRating({
-    label,
-    value,
-    onChange,
-  }: {
-    label: string;
-    value: number;
-    onChange: (val: number) => void;
-  }) {
-    return (
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
-          <span>{label}</span>
-          <span className="text-amber-600 font-bold">{value} / 5</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {[1, 2, 3, 4, 5].map((star) => (
-            <button
-              key={star}
-              type="button"
-              onClick={() => onChange(star)}
-              className="p-1 hover:scale-110 transition-transform focus:outline-none"
-            >
-              <Star
-                className={`h-6 w-6 ${
-                  star <= value
-                    ? "fill-amber-400 text-amber-500"
-                    : "fill-slate-100 text-slate-300 hover:text-slate-400"
-                }`}
-              />
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl max-w-md w-full border border-slate-200/80 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200">
-        {/* Header */}
-        <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">Rate Guidance Session</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Share feedback for <span className="font-semibold text-slate-800">{targetUserName}</span> ({skillName})
-            </p>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Rate guidance session"
+      description={
+        <>
+          Share feedback for <strong className="font-semibold text-slate-800">{targetUserName}</strong> ({skillName}).
+        </>
+      }
+      icon={<Star className="h-5 w-5 fill-amber-400 text-amber-500" aria-hidden="true" />}
+    >
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {errorMessage && <Notice tone="error" message={errorMessage} onDismiss={() => setErrorMessage(null)} />}
+        {successMessage && <Notice tone="success" message={successMessage} />}
+
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+          <StarRating
+            name="communication"
+            label="Communication"
+            value={communicationScore}
+            disabled={submitting}
+            onChange={setCommunicationScore}
+          />
+          <StarRating
+            name="knowledge"
+            label="Knowledge and skill"
+            value={knowledgeScore}
+            disabled={submitting}
+            onChange={setKnowledgeScore}
+          />
+          <StarRating
+            name="helpfulness"
+            label="Helpfulness and support"
+            value={helpfulnessScore}
+            disabled={submitting}
+            onChange={setHelpfulnessScore}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="rating-comment" className="mb-1.5 block text-sm font-semibold text-slate-700">
+            Additional feedback <span className="font-normal text-slate-600">(optional)</span>
+          </label>
+          <textarea
+            id="rating-comment"
+            rows={3}
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            placeholder="How was your experience during this guidance session?"
+            maxLength={500}
+            className="w-full resize-none rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"
+          />
+          <div className="mt-1 text-right text-xs tabular-nums text-slate-600">
+            {comment.length} / 500 characters
           </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-3 pt-2">
           <button
+            type="button"
             onClick={onClose}
-            className="h-8 w-8 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-slate-400 hover:text-slate-600 flex items-center justify-center transition-colors"
+            disabled={submitting}
+            className="rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-200 disabled:opacity-60"
           >
-            <X className="h-4 w-4" />
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="flex items-center gap-2 rounded-full bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
+          >
+            {submitting ? (
+              <>
+                <Spinner className="h-4 w-4 text-white" />
+                Submitting…
+              </>
+            ) : (
+              "Submit feedback"
+            )}
           </button>
         </div>
-
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
-          {errorMessage && (
-            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
-
-          {successMessage && (
-            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-              <span>{successMessage}</span>
-            </div>
-          )}
-
-          {/* Star Categories */}
-          <div className="space-y-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
-            <StarRating
-              label="Communication"
-              value={communicationScore}
-              onChange={setCommunicationScore}
-            />
-            <StarRating
-              label="Knowledge & Skill"
-              value={knowledgeScore}
-              onChange={setKnowledgeScore}
-            />
-            <StarRating
-              label="Helpfulness & Support"
-              value={helpfulnessScore}
-              onChange={setHelpfulnessScore}
-            />
-          </div>
-
-          {/* Optional Comment */}
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-slate-700">
-              Additional Feedback <span className="text-slate-400 font-normal">(Optional)</span>
-            </label>
-            <textarea
-              rows={3}
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="How was your experience during this guidance session?"
-              maxLength={500}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-normal text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition-all resize-none"
-            />
-            <div className="text-[10px] text-slate-400 text-right">
-              {comment.length} / 500 characters
-            </div>
-          </div>
-
-          {/* Actions */}
-          <div className="flex items-center justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={submitting}
-              className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="px-5 py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-all shadow-md shadow-blue-600/20 flex items-center gap-2 disabled:opacity-50"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Submitting...
-                </>
-              ) : (
-                "Submit Feedback"
-              )}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </Modal>
   );
 }

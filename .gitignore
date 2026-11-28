@@ -44,6 +44,9 @@ prisma/*.db*
 # vercel
 .vercel
 
+# Claude Code machine-local hooks and settings
+.claude/settings.local.json
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

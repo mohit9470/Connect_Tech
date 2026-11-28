@@ -1,12 +1,12 @@
 // Connect Tech Database Schema
-// Provider: sqlite for local dev (can easily be switched to postgresql for Neon deployment)
+// PostgreSQL is used for persistent local and hosted deployments.
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 

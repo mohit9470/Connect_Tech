@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma, ProficiencyLevel } from "@prisma/client";
 import { getSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 
@@ -15,7 +16,7 @@ export async function GET(request: Request) {
     const canTeachOnly = searchParams.get("canTeach") === "true";
 
     // Build Prisma where conditions
-    const whereCondition: any = {
+    const whereCondition: Prisma.UserWhereInput = {
       accountStatus: "ACTIVE",
     };
 
@@ -35,7 +36,7 @@ export async function GET(request: Request) {
     }
 
     // Filter by UserSkills
-    const userSkillWhere: any = {};
+    const userSkillWhere: Prisma.UserSkillWhereInput = {};
 
     if (skillId) {
       userSkillWhere.skillId = skillId;
@@ -46,7 +47,7 @@ export async function GET(request: Request) {
     }
 
     if (proficiency) {
-      userSkillWhere.proficiencyLevel = proficiency;
+      userSkillWhere.proficiencyLevel = proficiency as ProficiencyLevel;
     }
 
     if (canTeachOnly) {

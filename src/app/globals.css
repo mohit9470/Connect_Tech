@@ -1,21 +1,430 @@
 @import "tailwindcss";
 
+@theme {
+  /* Brand — link blue (#1a4be0) from Taste Skill white-link-blue palette. */
+  --color-brand: #1a4be0;
+  --color-brand-hover: #153db8;
+  --color-brand-strong: #102f91;
+  --color-brand-soft: #eef3ff;
+  --color-brand-line: #c7d5fb;
+
+  /* Accent — restrained link blue, never violet or citrus. */
+  --color-accent: #1a4be0;
+  --color-accent-strong: #153db8;
+  --color-accent-ink: #ffffff;
+
+  /* Neutrals and surfaces. */
+  --color-canvas: #ffffff;
+  --color-app-canvas: #f6f7f5;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f1f3ef;
+  --color-line: #e5e5e5;
+  --color-ink: #111111;
+  --color-body: #333333;
+  --color-muted: #6b6b6b;
+  --color-night: #111111;
+  --color-night-soft: #1e1e1e;
+
+  /* Semantic states. */
+  --color-success: #19765a;
+  --color-success-soft: #edf8f2;
+  --color-warning: #8a5a00;
+  --color-warning-soft: #fef7e6;
+  --color-danger: #b83c55;
+  --color-danger-soft: #fff1f3;
+
+  --color-blue-50: #eef3ff;
+  --color-blue-100: #dce6ff;
+  --color-blue-200: #c7d5fb;
+  --color-blue-300: #9cb6f8;
+  --color-blue-400: #668df2;
+  --color-blue-500: #3665ea;
+  --color-blue-600: #1a4be0;
+  --color-blue-700: #153db8;
+  --color-blue-800: #102f91;
+  --color-blue-900: #0c2470;
+
+  --color-slate-50: #f9f9f9;
+  --color-slate-100: #f4f4f4;
+  --color-slate-200: #e5e5e5;
+  --color-slate-300: #d4d4d4;
+  --color-slate-400: #8f8f8f;
+  --color-slate-500: #6b6b6b;
+  --color-slate-600: #525252;
+  --color-slate-700: #3a3a3a;
+  --color-slate-800: #222222;
+  --color-slate-900: #111111;
+
+  --color-amber-50: #fef7e6;
+  --color-amber-100: #fdecc8;
+  --color-amber-200: #fbd98d;
+  --color-amber-300: #f5be4f;
+  --color-amber-400: #e5a01d;
+  --color-amber-500: #b87a08;
+  --color-amber-600: #8a5a00;
+  --color-amber-700: #6b4500;
+  --color-amber-800: #4f3300;
+  --color-amber-900: #362200;
+
+  --color-emerald-50: #edf8f2;
+  --color-emerald-100: #d8f0e3;
+  --color-emerald-200: #b8e3ce;
+  --color-emerald-300: #8fd0b0;
+  --color-emerald-400: #56af88;
+  --color-emerald-500: #20815d;
+  --color-emerald-600: #19765a;
+  --color-emerald-700: #166148;
+  --color-emerald-800: #124e3a;
+  --color-emerald-900: #0d3d2e;
+
+  --color-rose-50: #fff1f3;
+  --color-rose-100: #ffe0e5;
+  --color-rose-200: #fac1cd;
+  --color-rose-300: #f396aa;
+  --color-rose-400: #e76b85;
+  --color-rose-500: #cf4d69;
+  --color-rose-600: #b83c55;
+  --color-rose-700: #96324a;
+  --color-rose-800: #7d2d42;
+  --color-rose-900: #692a3b;
+}
+
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  color-scheme: light;
+  --background: var(--color-canvas);
+  --foreground: var(--color-ink);
+  --surface: var(--color-surface);
+  --line: var(--color-line);
+  --brand: var(--color-brand);
+  --brand-hover: var(--color-brand-hover);
+  --accent: var(--color-accent);
+  --night: var(--color-night);
+  --theme-icon: var(--color-ink);
+  --theme-button-bg: transparent;
+  --theme-button-border: var(--color-slate-300);
+  --theme-button-hover: var(--color-brand);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #11151c;
+  --foreground: #edf1f7;
+  --surface: #1b212b;
+  --line: #333c4b;
+  --brand: #8ba2ff;
+  --brand-hover: #a8b8ff;
+  --accent: #8ba2ff;
+  --color-canvas: #11151c;
+  --color-app-canvas: #141922;
+  --color-surface: #1b212b;
+  --color-surface-subtle: #222a36;
+  --color-line: #333c4b;
+  --color-ink: #edf1f7;
+  --color-body: #c6cfdb;
+  --color-muted: #9ba8ba;
+  --color-slate-50: #171d26;
+  --color-slate-100: #1d2430;
+  --color-slate-200: #293342;
+  --color-slate-300: #3b4759;
+  --color-slate-400: #718097;
+  --color-slate-500: #99a7ba;
+  --color-slate-600: #b8c2d0;
+  --color-slate-700: #d0d7e1;
+  --color-slate-800: #e1e6ee;
+  --color-slate-900: #f1f4f8;
+  --color-blue-50: #19233a;
+  --color-blue-100: #202f4e;
+  --color-blue-200: #2b426c;
+  --color-blue-300: #3d5c91;
+  --color-blue-400: #5877bd;
+  --color-blue-500: #7595ff;
+  --color-blue-700: #123bb2;
+  --color-blue-800: #b7c6ff;
+  --color-blue-900: #d8e2ff;
+  --p-bg: #11151c;
+  --p-surface: #1b212b;
+  --p-ink: #edf1f7;
+  --p-muted: #aeb9c9;
+  --p-accent: #8ba2ff;
+  --p-accent-ink: #11151c;
+  --p-action: #7595ff;
+  --p-action-ink: #11151c;
+  --p-inv-bg: #f4f6fa;
+  --p-inv-surface: #e8edf5;
+  --p-inv-ink: #171c24;
+  --p-inv-muted: #525e70;
+  --p-inv-accent: #1a4be0;
+  --p-inv-accent-ink: #ffffff;
+  --p-inv-action: #1a4be0;
+  --p-inv-action-ink: #ffffff;
+  --theme-icon: #d7e0ef;
+  --theme-button-border: #4a5668;
+  --theme-button-hover: #d8f26a;
+}
+
+:root[data-theme="dark"] .bg-white {
+  background-color: var(--surface) !important;
+}
+
+:root[data-theme="dark"] .bg-white\/95 {
+  background-color: color-mix(in srgb, var(--surface) 95%, transparent) !important;
+}
+
+:root[data-theme="dark"] .border-white {
+  border-color: rgb(255 255 255 / 14%) !important;
+}
+
+.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  color: var(--theme-icon, currentColor);
+  background: var(--theme-button-bg, transparent);
+  border: 1px solid var(--theme-button-border, currentColor);
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    border-color 0.2s ease,
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.theme-toggle:hover {
+  color: var(--theme-button-hover, currentColor);
+  border-color: currentColor;
+}
+
+.theme-toggle:active {
+  transform: scale(0.94);
+}
+
+.theme-toggle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.theme-toggle__moon {
+  display: none;
+}
+
+:root[data-theme="light"] .theme-toggle__sun {
+  display: none;
+}
+
+:root[data-theme="light"] .theme-toggle__moon {
+  display: block;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+  animation: theme-aperture 0.52s cubic-bezier(0.2, 0.75, 0.2, 1) both;
+}
+
+@keyframes theme-aperture {
+  from {
+    clip-path: circle(0 at var(--theme-x, 50%) var(--theme-y, 50%));
+  }
+  to {
+    clip-path: circle(150vmax at var(--theme-x, 50%) var(--theme-y, 50%));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) {
+    animation: none;
+  }
+
+  .theme-toggle {
+    transition: none;
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+  background: var(--background);
+  scrollbar-color: var(--color-slate-300) transparent;
 }
 
 body {
+  min-height: 100%;
   background-color: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-geist), "Geist", system-ui, sans-serif;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Custom Scrollbar for pills/horizontal scroll areas */
+::selection {
+  color: #ffffff;
+  background: var(--color-brand);
+}
+
+:where(input, select, textarea) {
+  color: var(--foreground);
+  caret-color: var(--brand);
+}
+
+:where(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  min-height: 2.75rem;
+  border-color: var(--line);
+  border-radius: 0.75rem;
+  background-color: var(--surface);
+}
+
+:where(textarea) {
+  min-height: 5.5rem;
+}
+
+:where(input, select, textarea)::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  /* !important keeps the ring intact where utilities set focus:outline-none. */
+  outline: 3px solid var(--color-brand) !important;
+  outline-offset: 3px;
+}
+
+:where(button, a) {
+  text-underline-offset: 0.2em;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+main h1,
+main h2,
+main h3 {
+  text-wrap: balance;
+}
+
+main h1 {
+  letter-spacing: -0.04em;
+}
+
+table th,
+table td {
+  vertical-align: middle;
+}
+
+table {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Browser surfaces belong to the design system too. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-slate-300) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 9999px;
+  background-clip: content-box;
+  background-color: var(--color-slate-300);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-slate-400);
+}
+
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
+
 .scrollbar-none {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.site-shell {
+  min-height: 100vh;
+  background: var(--color-app-canvas);
+  color: var(--foreground);
+}
+
+.surface-card {
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+
+.surface-panel {
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
+  background: var(--surface);
+}
+
+/* The single authored entrance on the marketing surface. */
+.hero-arrive {
+  animation: hero-arrive 650ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes hero-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  transform: translateY(-200%);
+  border-radius: 0.75rem;
+  background: var(--color-ink);
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #fff;
+  transition: transform 150ms ease;
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .hero-arrive {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
 }
