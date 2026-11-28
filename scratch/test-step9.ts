@@ -123,7 +123,7 @@ async function runStep9AndFullRegressionTests() {
 
     // Test 8: Admin fetching report list -> MUST SUCCEED
     const adminReports = await reportService.getAdminReports(Role.ADMIN);
-    assert(adminReports.some((r) => r.id === report1.id), "Admin successfully fetched report list");
+    assert(adminReports.reports.some((r) => r.id === report1.id), "Admin successfully fetched report list");
 
     // Test 9: Admin marking report REVIEWED (PENDING -> REVIEWED) -> MUST SUCCEED
     const reviewedReport = await reportService.updateReportStatus(Role.ADMIN, report1.id, ReportStatus.REVIEWED);

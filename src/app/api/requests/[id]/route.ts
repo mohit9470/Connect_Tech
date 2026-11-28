@@ -17,7 +17,7 @@ export async function GET(
   try {
     const singleRequest = await requestsService.getRequestById(session.id, id);
     return NextResponse.json({ request: singleRequest }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof RequestServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }
@@ -67,7 +67,7 @@ export async function PATCH(
       { message, request: updatedRequest },
       { status: 200 }
     );
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof RequestServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }

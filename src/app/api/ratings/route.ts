@@ -38,7 +38,7 @@ export async function POST(request: Request) {
       },
       { status: 201 }
     );
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof RatingServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }

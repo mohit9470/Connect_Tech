@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   try {
     const requests = await requestsService.getUserRequests(session.id, type || "all");
     return NextResponse.json({ requests }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof RequestServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
       { message: "Guidance request sent successfully.", request: createdRequest },
       { status: 201 }
     );
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof RequestServiceError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }
