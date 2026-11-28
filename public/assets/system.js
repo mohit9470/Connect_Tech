@@ -499,8 +499,12 @@ async function visuals() {
     fx && grounds.length && ui.grounds(document, fx, { skip: live }),
     ...frags.map(run),
   ]);
-  // the hero's ground moves, so it gets the pause button every loop has (one per frame, shared)
-  if (fx && ui) moving.forEach(el => { const c = fx.get(el); if (c) ui.pausable(el.closest('.panel__screen, .panel, .frame') || el, c); });
+  // the hero's ground moves; add its shared pause button unless that visual opts out
+  if (fx && ui) moving.forEach(el => {
+    if (el.hasAttribute('data-fx-no-pause')) return;
+    const c = fx.get(el);
+    if (c) ui.pausable(el.closest('.panel__screen, .panel, .frame') || el, c);
+  });
   if (fx && glows.length) glowOnHover(fx, glows);
 }
 

@@ -1558,7 +1558,7 @@ class Diagram {
     const loops = !this.still && !this.hoverPlay && !this.finished && !(this.cycles && this.cycles * this.T <= 5) && this.E && this.E.some(e => e.lit);
     const host = this.el.closest('.panel__screen, .panel, .frame') || this.el;
     let b = this.btn;
-    if (!loops || this.opts.controls === false) { if (b) { b.remove(); this.btn = null; } return; }
+    if (!loops || this.opts.controls === false || this.spec.controls === false) { if (b) { b.remove(); this.btn = null; } return; }
     if (!b) {
       const other = host.querySelector(':scope > .loop-pause');
       if (other && other !== b) return;
